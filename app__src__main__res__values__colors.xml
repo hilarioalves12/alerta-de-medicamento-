@@ -1,0 +1,14 @@
+<resources>
+    <color name="primary">#0F766E</color>
+    <color name="primary_dark">#134E4A</color>
+    <color name="primary_container">#CCFBF1</color>
+    <color name="accent">#F59E0B</color>
+    <color name="bg">#F4F7F6</color>
+    <color name="ink">#0F172A</color>
+    <color name="muted">#64748B</color>
+    <color name="line">#E2E8F0</color>
+    <color name="white">#FFFFFF</color>
+    <color name="warn_bg">#FEF3C7</color>
+    <color name="warn_ink">#92400E</color>
+    <color name="danger">#DC2626</color>
+</resources>
