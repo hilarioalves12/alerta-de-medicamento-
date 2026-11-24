@@ -30,9 +30,13 @@ object Scheduler {
 
     fun set(c: Context, medId: Long, index: Int, time: String, at: Long) {
         val am = c.getSystemService(AlarmManager::class.java)
+        val p = pi(c, medId, index, time, PendingIntent.FLAG_UPDATE_CURRENT)!!
         val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show),
-            pi(c, medId, index, time, PendingIntent.FLAG_UPDATE_CURRENT)!!)
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), p)
+        } catch (e: SecurityException) {
+            try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p) } catch (_: Exception) {}
+        } catch (_: Exception) {}
     }
 
     fun cancelAll(c: Context, medId: Long) {
@@ -49,5 +53,7 @@ object Scheduler {
         m.times.forEachIndexed { i, t -> set(c, m.id, i, t, nextTrigger(t)) }
     }
 
-    fun rescheduleAll(c: Context) = Store.load(c).forEach { schedule(c, it) }
+    fun rescheduleAll(c: Context) {
+        try { Store.load(c).forEach { schedule(c, it) } } catch (_: Exception) {}
+    }
 }
