@@ -105,6 +105,7 @@ class EditActivity : AppCompatActivity() {
         if (i >= 0) all[i] = m else all.add(m)
         Store.save(this, all)
         Scheduler.schedule(this, m)
+        Sync.pushState(this)
         toast("Lembrete salvo ✓")
         finish()
     }
@@ -114,6 +115,7 @@ class EditActivity : AppCompatActivity() {
             .setPositiveButton("Excluir") { _, _ ->
                 Scheduler.cancelAll(this, m.id)
                 Store.save(this, Store.load(this).filter { it.id != m.id })
+                Sync.pushState(this)
                 finish()
             }.setNegativeButton("Cancelar", null).show()
     }

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
@@ -38,7 +39,9 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
         Scheduler.rescheduleAll(this)
+        Sync.pushState(this)
     }
 
     override fun onResume() {
@@ -64,6 +67,7 @@ class MainActivity : AppCompatActivity() {
                 val all = Store.load(this)
                 all.find { it.id == m.id }?.let { it.enabled = on; Scheduler.schedule(this, it) }
                 Store.save(this, all)
+                Sync.pushState(this)
             }
             v.setOnClickListener { startActivity(Intent(this, EditActivity::class.java).putExtra("id", m.id)) }
             list.addView(v)
@@ -85,11 +89,30 @@ class MainActivity : AppCompatActivity() {
         else startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
     }
 
+    private fun invite() {
+        val et = EditText(this)
+        et.hint = "https://seu-site.netlify.app"
+        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        et.setText(Sync.baseUrl(this))
+        MaterialAlertDialogBuilder(this).setTitle("Endereço do seu site Netlify")
+            .setMessage("Cole o endereço do site que você criou. O link de convite é gerado a partir dele.")
+            .setView(et)
+            .setPositiveButton("Compartilhar link") { _, _ ->
+                Sync.setBaseUrl(this, et.text.toString())
+                if (Sync.baseUrl(this).isNotBlank()) {
+                    Sync.pushState(this)
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "Acompanhe meus remédios por aqui: " + Sync.link(this))
+                    startActivity(Intent.createChooser(send, "Convidar alguém"))
+                }
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
     private fun askPatient() {
         val et = EditText(this)
         et.hint = "Nome do paciente"; et.setText(Store.patient(this))
         MaterialAlertDialogBuilder(this).setTitle("Quem toma os remédios?").setView(et)
-            .setPositiveButton("Salvar") { _, _ -> Store.setPatient(this, et.text.toString().trim()); render() }
+            .setPositiveButton("Salvar") { _, _ -> Store.setPatient(this, et.text.toString().trim()); Sync.pushState(this); render() }
             .setNegativeButton("Cancelar", null).show()
     }
 }

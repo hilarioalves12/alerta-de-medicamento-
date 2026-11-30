@@ -21,12 +21,22 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(c: Context, intent: Intent) {
+        val pr = goAsync()
+        Thread {
+            try { handle(c.applicationContext, intent) } catch (_: Exception) {} finally { pr.finish() }
+        }.start()
+    }
+
+    private fun handle(c: Context, intent: Intent) {
         val medId = intent.getLongExtra("medId", -1)
         val index = intent.getIntExtra("index", 0)
         val time = intent.getStringExtra("time") ?: ""
         val nid = Scheduler.code(medId, index.coerceAtMost(Scheduler.SNOOZE_INDEX))
         when (intent.action) {
-            TAKEN -> NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
+            TAKEN -> {
+                NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
+                Store.load(c).find { it.id == medId }?.let { Sync.event(c, "taken", it, time) }
+            }
             SNOOZE -> {
                 NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
                 Scheduler.set(c, medId, Scheduler.SNOOZE_INDEX, time, System.currentTimeMillis() + 10 * 60_000)
@@ -59,7 +69,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(c, nid, Intent(c, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), fl)
         val taken = PendingIntent.getBroadcast(c, nid, Intent(c, AlarmReceiver::class.java)
-            .setAction(TAKEN).putExtra("nid", nid), fl)
+            .setAction(TAKEN).putExtra("nid", nid).putExtra("medId", medId).putExtra("time", time), fl)
         val snooze = PendingIntent.getBroadcast(c, nid, Intent(c, AlarmReceiver::class.java)
             .setAction(SNOOZE).putExtra("nid", nid).putExtra("medId", medId).putExtra("time", time), fl)
 
@@ -89,5 +99,6 @@ class AlarmReceiver : BroadcastReceiver() {
         if (Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             NotificationManagerCompat.from(c).notify(nid, n)
+        if (index < Scheduler.SNOOZE_INDEX) Sync.event(c, "alarm", med, time)
     }
 }
