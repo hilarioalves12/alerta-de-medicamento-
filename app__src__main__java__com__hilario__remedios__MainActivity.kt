@@ -13,33 +13,58 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
+    private lateinit var listArchived: LinearLayout
     private lateinit var tvPatient: TextView
+    private lateinit var tvProgress: TextView
+    private lateinit var tvProgressNote: TextView
+    private lateinit var tvArchived: TextView
+    private lateinit var progress: LinearProgressIndicator
     private lateinit var empty: View
     private lateinit var cardWarn: View
     private lateinit var tvWarn: TextView
+    private var archivedOpen = false
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateWarn() }
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) doExport(uri)
+    }
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) doImport(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        list = findViewById(R.id.list); tvPatient = findViewById(R.id.tvPatient)
+        list = findViewById(R.id.list); listArchived = findViewById(R.id.listArchived)
+        tvPatient = findViewById(R.id.tvPatient); tvProgress = findViewById(R.id.tvProgress)
+        tvProgressNote = findViewById(R.id.tvProgressNote); tvArchived = findViewById(R.id.tvArchived)
+        progress = findViewById(R.id.progress)
         empty = findViewById(R.id.empty); cardWarn = findViewById(R.id.cardWarn); tvWarn = findViewById(R.id.tvWarn)
         findViewById<View>(R.id.fabAdd).setOnClickListener { startActivity(Intent(this, EditActivity::class.java)) }
+        findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
         tvPatient.setOnClickListener { askPatient() }
+        findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
         cardWarn.setOnClickListener { fixPermission() }
+        tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
         Scheduler.rescheduleAll(this)
         Sync.pushState(this)
     }
@@ -52,7 +77,11 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val p = Store.patient(this)
         tvPatient.text = if (p.isBlank()) "Toque para informar o nome do paciente" else "Paciente: $p  ✎"
-        val meds = Store.load(this)
+        val all = Store.load(this)
+        val meds = all.filter { !it.archived }
+        val arch = all.filter { it.archived }
+        val taken = DoseLog.todayKeys(this)
+
         list.removeAllViews()
         empty.visibility = if (meds.isEmpty()) View.VISIBLE else View.GONE
         for (m in meds) {
@@ -60,18 +89,91 @@ class MainActivity : AppCompatActivity() {
             v.findViewById<ImageView>(R.id.ivIcon).setImageResource(if (m.liquid) R.drawable.ic_drop else R.drawable.ic_capsule)
             v.findViewById<TextView>(R.id.tvName).text = m.name
             v.findViewById<TextView>(R.id.tvDose).text = m.doseText()
-            v.findViewById<TextView>(R.id.tvTimes).text = m.times.sorted().joinToString("  ·  ")
+            val group = v.findViewById<ChipGroup>(R.id.chips)
+            for (t in m.times.sorted()) {
+                val chip = layoutInflater.inflate(R.layout.item_chip, group, false) as Chip
+                chip.text = t
+                chip.isChecked = "${m.id}|$t" in taken
+                chip.setOnCheckedChangeListener { _, on -> toggleDose(m, t, on) }
+                group.addView(chip)
+            }
+            v.alpha = if (m.enabled) 1f else 0.55f
             val sw = v.findViewById<MaterialSwitch>(R.id.sw)
             sw.isChecked = m.enabled
             sw.setOnCheckedChangeListener { _, on ->
-                val all = Store.load(this)
-                all.find { it.id == m.id }?.let { it.enabled = on; Scheduler.schedule(this, it) }
-                Store.save(this, all)
+                val cur = Store.load(this)
+                cur.find { it.id == m.id }?.let { it.enabled = on; Scheduler.schedule(this, it) }
+                Store.save(this, cur)
                 Sync.pushState(this)
+                v.alpha = if (on) 1f else 0.55f
+                updateProgress()
             }
             v.setOnClickListener { startActivity(Intent(this, EditActivity::class.java).putExtra("id", m.id)) }
             list.addView(v)
         }
+
+        listArchived.removeAllViews()
+        tvArchived.visibility = if (arch.isEmpty()) View.GONE else View.VISIBLE
+        tvArchived.text = "📦  Arquivados (" + arch.size + ")  " + (if (archivedOpen) "▴" else "▾")
+        listArchived.visibility = if (archivedOpen && arch.isNotEmpty()) View.VISIBLE else View.GONE
+        for (m in arch) {
+            val v = layoutInflater.inflate(R.layout.item_med, listArchived, false)
+            v.findViewById<ImageView>(R.id.ivIcon).setImageResource(if (m.liquid) R.drawable.ic_drop else R.drawable.ic_capsule)
+            v.findViewById<TextView>(R.id.tvName).text = m.name
+            v.findViewById<TextView>(R.id.tvDose).text = m.doseText()
+            v.findViewById<View>(R.id.chips).visibility = View.GONE
+            v.findViewById<View>(R.id.sw).visibility = View.GONE
+            v.findViewById<TextView>(R.id.tvTimes).apply { text = "Toque para restaurar ou excluir"; visibility = View.VISIBLE }
+            v.alpha = 0.8f
+            v.setOnClickListener { archivedDialog(m) }
+            listArchived.addView(v)
+        }
+        updateProgress()
+    }
+
+    private fun toggleDose(m: Med, time: String, on: Boolean) {
+        if (on) {
+            if (DoseLog.add(this, m, time)) {
+                val app = applicationContext
+                Thread { Sync.event(app, "taken", m, time) }.start()
+            }
+            val idx = m.times.indexOf(time)
+            if (idx >= 0) NotificationManagerCompat.from(this).cancel(Scheduler.code(m.id, idx))
+        } else {
+            DoseLog.remove(this, m.id, time)
+        }
+        updateProgress()
+    }
+
+    private fun updateProgress() {
+        val meds = Store.load(this).filter { !it.archived && it.enabled }
+        val taken = DoseLog.todayKeys(this)
+        var total = 0
+        var done = 0
+        for (m in meds) for (t in m.times) { total++; if ("${m.id}|$t" in taken) done++ }
+        progress.setProgressCompat(if (total == 0) 0 else done * 100 / total, true)
+        tvProgress.text = if (total == 0) "Sem doses hoje" else "$done de $total doses"
+        tvProgressNote.text = when {
+            total == 0 -> "Cadastre um remédio para começar."
+            done == total -> "🎉 Tudo em dia hoje!"
+            else -> "Faltam ${total - done}. Toque no horário para marcar como tomado."
+        }
+    }
+
+    private fun archivedDialog(m: Med) {
+        MaterialAlertDialogBuilder(this).setTitle(m.name)
+            .setItems(arrayOf("Restaurar", "Excluir definitivamente")) { _, which ->
+                val cur = Store.load(this)
+                if (which == 0) {
+                    cur.find { it.id == m.id }?.let { it.archived = false; Scheduler.schedule(this, it) }
+                } else {
+                    cur.removeAll { it.id == m.id }
+                    Scheduler.cancelAll(this, m.id)
+                }
+                Store.save(this, cur)
+                Sync.pushState(this)
+                render()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun updateWarn() {
@@ -106,6 +208,44 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent.createChooser(send, "Convidar alguém"))
                 }
             }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun backupMenu() {
+        MaterialAlertDialogBuilder(this).setTitle("Backup")
+            .setItems(arrayOf("💾  Exportar backup", "📥  Importar backup")) { _, which ->
+                if (which == 0) {
+                    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    exportLauncher.launch("remedios-backup-$day.json")
+                } else {
+                    MaterialAlertDialogBuilder(this).setTitle("Importar backup?")
+                        .setMessage("Isso substitui os remédios e o histórico atuais pelos do arquivo.")
+                        .setPositiveButton("Escolher arquivo") { _, _ -> importLauncher.launch(arrayOf("*/*")) }
+                        .setNegativeButton("Cancelar", null).show()
+                }
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun doExport(uri: android.net.Uri) {
+        try {
+            contentResolver.openOutputStream(uri)?.use { it.write(Backup.export(this).toByteArray()) }
+            Toast.makeText(this, "Backup salvo ✓", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Não foi possível salvar o backup", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun doImport(uri: android.net.Uri) {
+        val text = try {
+            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        } catch (e: Exception) { null }
+        if (text != null && Backup.import(this, text)) {
+            Scheduler.rescheduleAll(this)
+            Sync.pushState(this)
+            render()
+            Toast.makeText(this, "Backup restaurado ✓", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "Arquivo de backup inválido", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun askPatient() {

@@ -16,13 +16,44 @@
                 <TextView android:id="@+id/tvWarn" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:padding="16dp" android:textSize="14sp" android:textColor="@color/warn_ink"/>
             </com.google.android.material.card.MaterialCardView>
-            <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp"
-                android:text="👥  Convidar alguém para acompanhar"/>
+                app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="@color/line"
+                app:cardBackgroundColor="@color/white">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="18dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="HOJE" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.1" android:textColor="@color/muted"/>
+                    <TextView android:id="@+id/tvProgress" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp" android:textSize="26sp" android:textStyle="bold" android:textColor="@color/ink"/>
+                    <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                        app:trackThickness="10dp" app:trackCornerRadius="5dp"
+                        app:indicatorColor="@color/primary" app:trackColor="@color/primary_container"/>
+                    <TextView android:id="@+id/tvProgressNote" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp" android:textSize="14sp" android:textColor="@color/muted"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnHistory" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginEnd="6dp" android:text="📋  Histórico"/>
+                <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="6dp" android:text="👥  Convidar"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
             <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:gravity="center" android:padding="40dp" android:visibility="gone" android:textSize="16sp" android:textColor="@color/muted"
                 android:text="Nenhum remédio cadastrado ainda.\nToque em “Novo remédio” para começar."/>
+            <TextView android:id="@+id/tvArchived" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:padding="14dp" android:visibility="gone" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/muted"/>
+            <LinearLayout android:id="@+id/listArchived" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone"/>
+            <TextView android:id="@+id/tvBackup" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:gravity="center" android:padding="14dp" android:textSize="14sp"
+                android:textColor="@color/muted" android:text="💾  Backup: exportar / importar"/>
         </LinearLayout>
     </ScrollView>
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton android:id="@+id/fabAdd"

@@ -54,6 +54,10 @@ class EditActivity : AppCompatActivity() {
                 visibility = View.VISIBLE
                 setOnClickListener { confirmDelete(m) }
             }
+            findViewById<View>(R.id.btnArchive).apply {
+                visibility = View.VISIBLE
+                setOnClickListener { archive(m) }
+            }
         }
         renderTimes()
     }
@@ -118,6 +122,16 @@ class EditActivity : AppCompatActivity() {
                 Sync.pushState(this)
                 finish()
             }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun archive(m: Med) {
+        val all = Store.load(this)
+        all.find { it.id == m.id }?.archived = true
+        Store.save(this, all)
+        Scheduler.cancelAll(this, m.id)
+        Sync.pushState(this)
+        toast("Remédio arquivado")
+        finish()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

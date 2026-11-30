@@ -52,7 +52,7 @@ object Sync {
         val app = c.applicationContext
         thread {
             val meds = JSONArray()
-            for (m in Store.load(app)) meds.put(JSONObject()
+            for (m in Store.load(app).filter { !it.archived }) meds.put(JSONObject()
                 .put("name", m.name).put("dose", m.doseShort()).put("liquid", m.liquid)
                 .put("times", JSONArray(m.times)).put("enabled", m.enabled))
             post(app, "/api/sync", JSONObject().put("code", code(app)).put("secret", secret(app))

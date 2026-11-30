@@ -49,7 +49,7 @@ object Scheduler {
 
     fun schedule(c: Context, m: Med) {
         cancelAll(c, m.id)
-        if (!m.enabled) return
+        if (!m.enabled || m.archived) return
         m.times.forEachIndexed { i, t -> set(c, m.id, i, t, nextTrigger(t)) }
     }
 

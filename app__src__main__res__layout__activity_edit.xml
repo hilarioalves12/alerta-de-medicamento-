@@ -39,6 +39,8 @@
         </com.google.android.material.textfield.TextInputLayout>
         <Button android:id="@+id/btnSave" android:layout_width="match_parent" android:layout_height="60dp"
             android:layout_marginTop="24dp" android:text="Salvar" android:textSize="16sp"/>
+        <Button android:id="@+id/btnArchive" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="📦  Arquivar remédio" android:visibility="gone"/>
         <Button android:id="@+id/btnDelete" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Excluir remédio" android:textColor="@color/danger" android:visibility="gone"/>
     </LinearLayout>

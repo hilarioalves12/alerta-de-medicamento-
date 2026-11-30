@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingBottom="8dp"
+            android:text="Histórico" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:padding="40dp" android:visibility="gone" android:textSize="16sp" android:textColor="@color/muted"
+            android:text="Nenhuma dose registrada ainda.\nQuando você marcar um remédio como tomado, ele aparece aqui."/>
+        <LinearLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+    </LinearLayout>
+</ScrollView>

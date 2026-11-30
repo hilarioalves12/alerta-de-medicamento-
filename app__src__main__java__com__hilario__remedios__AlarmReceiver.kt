@@ -35,7 +35,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             TAKEN -> {
                 NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
-                Store.load(c).find { it.id == medId }?.let { Sync.event(c, "taken", it, time) }
+                Store.load(c).find { it.id == medId }?.let { if (DoseLog.add(c, it, time)) Sync.event(c, "taken", it, time) }
             }
             SNOOZE -> {
                 NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
@@ -47,7 +47,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun fire(c: Context, medId: Long, index: Int, time: String, nid: Int) {
         val med = Store.load(c).find { it.id == medId } ?: return
-        if (!med.enabled) return
+        if (!med.enabled || med.archived) return
         if (index < Scheduler.SNOOZE_INDEX && time.isNotEmpty())
             Scheduler.set(c, medId, index, time, Scheduler.nextTrigger(time, System.currentTimeMillis() + 60_000))
 
