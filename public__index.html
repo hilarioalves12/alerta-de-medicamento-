@@ -21,6 +21,7 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 .next{background:var(--pri);color:#fff;border:0}
 .next small{display:block;opacity:.85;margin-bottom:4px}
 .next b{font-size:34px}
+.next .nx{margin-top:4px;font-size:17px}
 .med{display:flex;gap:14px;align-items:flex-start}
 .med.off{opacity:.5}
 .big{font-size:26px;font-weight:700;margin:2px 0 12px}
@@ -77,7 +78,8 @@ function draw(d) {
   let best = null;
   (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => {
     const [h, mi] = t.split(":").map(Number); let x = h * 60 + mi - mins; if (x < 0) x += 1440;
-    if (!best || x < best.x) best = { x, t, n: m.name, dose: m.dose };
+    if (!best || x < best.x) best = { x, t, items: [{ n: m.name, dose: m.dose }] };
+    else if (x === best.x) best.items.push({ n: m.name, dose: m.dose });
   }));
   const day = now.getFullYear() + "-" + p2(now.getMonth() + 1) + "-" + p2(now.getDate());
   const taken = new Set((d.takenDay === day ? (d.taken || []) : []).map((t) => t.med + "|" + t.time));
@@ -88,7 +90,8 @@ function draw(d) {
   $("progTxt").textContent = total ? done + " de " + total + " doses" : "Sem doses hoje";
   $("progNote").textContent = !total ? "Nenhum lembrete ativo." : done === total ? "🎉 Tudo em dia hoje!" : "Faltam " + (total - done) + " para hoje.";
   $("next").hidden = !best;
-  if (best) $("next").innerHTML = "<small>Próximo remédio</small><b>" + best.t + "</b> · " + esc(best.n) + " <span>" + esc(best.dose) + "</span>";
+  if (best) $("next").innerHTML = "<small>" + (best.items.length > 1 ? "Próximos remédios" : "Próximo remédio") + "</small><b>" + best.t + "</b>" +
+    best.items.map((i) => "<div class=\"nx\">" + esc(i.n) + " <span>" + esc(i.dose) + "</span></div>").join("");
   $("meds").innerHTML = (d.meds || []).map((m) =>
     "<div class=\"card med " + (m.enabled ? "" : "off") + "\"><div class=\"ic\">" + (m.liquid ? "💧" : "💊") + "</div><div><b>" + esc(m.name) +
     "</b><div class=\"mut\">" + esc(m.dose) + " · " + (m.liquid ? "líquido" : "cápsula") + "</div><div class=\"times\">" +
