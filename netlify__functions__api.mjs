@@ -44,7 +44,7 @@ export default async (req) => {
       if (!okCode(c)) return json({ error: "bad_code" }, 400);
       const r = await store.get("room:" + c, { type: "json" });
       if (!r) return json({ error: "not_found" }, 404);
-      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated });
+      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "" });
     }
 
     if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -77,6 +77,11 @@ export default async (req) => {
       if (path === "sync") {
         r.patient = String(body.patient || "").slice(0, 60);
         r.meds = (Array.isArray(body.meds) ? body.meds : []).slice(0, 60);
+        if (body.day) {
+          r.taken = (Array.isArray(body.taken) ? body.taken : []).slice(0, 300)
+            .map((t) => ({ med: String(t.med || "").slice(0, 80), time: String(t.time || "").slice(0, 5) }));
+          r.takenDay = String(body.day).slice(0, 10);
+        }
         r.updated = Date.now();
         await store.setJSON(key, r);
         return json({ ok: true });
@@ -84,6 +89,12 @@ export default async (req) => {
 
       const med = String(body.med || "").slice(0, 80), dose = String(body.dose || "").slice(0, 30), time = String(body.time || "").slice(0, 5);
       const type = body.type === "taken" ? "taken" : "alarm";
+      if (type === "taken" && body.day) {
+        const day = String(body.day).slice(0, 10);
+        if (r.takenDay !== day) { r.takenDay = day; r.taken = []; }
+        r.taken = r.taken || [];
+        if (!r.taken.some((t) => t.med === med && t.time === time)) r.taken.push({ med, time });
+      }
       r.events = [{ type, med, dose, time, at: Date.now() }, ...(r.events || [])].slice(0, 30);
       await store.setJSON(key, r);
       const who = r.patient || "O paciente";

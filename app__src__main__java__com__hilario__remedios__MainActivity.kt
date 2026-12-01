@@ -141,6 +141,7 @@ class MainActivity : AppCompatActivity() {
             if (idx >= 0) NotificationManagerCompat.from(this).cancel(Scheduler.code(m.id, idx))
         } else {
             DoseLog.remove(this, m.id, time)
+            Sync.pushState(this)
         }
         updateProgress()
     }
@@ -202,7 +203,12 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Compartilhar link") { _, _ ->
                 Sync.setBaseUrl(this, et.text.toString())
                 if (Sync.baseUrl(this).isNotBlank()) {
-                    Sync.pushState(this)
+                    Sync.pushState(this) { r ->
+                        runOnUiThread {
+                            Toast.makeText(this, if (r == "ok") "Sincronizado com o site ✓" else "Falha ao sincronizar: $r",
+                                Toast.LENGTH_LONG).show()
+                        }
+                    }
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, "Acompanhe meus remédios por aqui: " + Sync.link(this))
                     startActivity(Intent.createChooser(send, "Convidar alguém"))

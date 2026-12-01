@@ -23,6 +23,10 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 .next b{font-size:34px}
 .med{display:flex;gap:14px;align-items:flex-start}
 .med.off{opacity:.5}
+.big{font-size:26px;font-weight:700;margin:2px 0 12px}
+.bar{height:10px;border-radius:5px;background:var(--pc);overflow:hidden;margin-bottom:10px}
+.bar div{height:100%;width:0;background:var(--pri);border-radius:5px;transition:width .4s}
+.times i.ok{background:var(--pri);color:var(--bg)}
 .ic{width:46px;height:46px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font-size:22px;flex:none}
 .mut{color:var(--mut);font-size:14px}
 .times{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
@@ -41,6 +45,7 @@ button[hidden],.box[hidden]{display:none}
   <div class="who" id="who">Carregando…</div>
   <div class="box" id="empty" hidden>Abra o link de convite que veio do app de remédios para acompanhar alguém.</div>
   <div class="card next" id="next" hidden></div>
+  <div class="card" id="prog" hidden><small class="mut">HOJE</small><div class="big" id="progTxt"></div><div class="bar"><div id="barFill"></div></div><div class="mut" id="progNote"></div></div>
   <h2>Avisos neste aparelho</h2>
   <div class="box" id="install" hidden>Para receber avisos no iPhone: toque em <b>Compartilhar</b> (quadrado com seta) → <b>Adicionar à Tela de Início</b>. Depois abra o app pelo ícone novo e toque em “Ativar avisos”.</div>
   <button id="btnPush">🔔 Ativar avisos</button>
@@ -59,25 +64,35 @@ if (C) {
   const l = document.createElement("link"); l.rel = "manifest"; l.href = "/api/manifest?c=" + C; document.head.appendChild(l);
 }
 const esc = (s) => String(s).replace(/[&<>"\x27]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\x27": "&#39;" }[m]));
+const p2 = (n) => String(n).padStart(2, "0");
 const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const msg = (t) => ($("msg").textContent = t);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 function draw(d) {
-  $("who").textContent = d.patient ? "Acompanhando " + d.patient : "Acompanhando";
+  const up = d.updated ? new Date(d.updated) : null;
+  $("who").textContent = (d.patient ? "Acompanhando " + d.patient : "Acompanhando") + (up ? " · atualizado " + p2(up.getHours()) + ":" + p2(up.getMinutes()) : "");
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
   let best = null;
   (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => {
     const [h, mi] = t.split(":").map(Number); let x = h * 60 + mi - mins; if (x < 0) x += 1440;
     if (!best || x < best.x) best = { x, t, n: m.name, dose: m.dose };
   }));
+  const day = now.getFullYear() + "-" + p2(now.getMonth() + 1) + "-" + p2(now.getDate());
+  const taken = new Set((d.takenDay === day ? (d.taken || []) : []).map((t) => t.med + "|" + t.time));
+  let total = 0, done = 0;
+  (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => { total++; if (taken.has(m.name + "|" + t)) done++; }));
+  $("prog").hidden = false;
+  $("barFill").style.width = (total ? Math.round(done * 100 / total) : 0) + "%";
+  $("progTxt").textContent = total ? done + " de " + total + " doses" : "Sem doses hoje";
+  $("progNote").textContent = !total ? "Nenhum lembrete ativo." : done === total ? "🎉 Tudo em dia hoje!" : "Faltam " + (total - done) + " para hoje.";
   $("next").hidden = !best;
   if (best) $("next").innerHTML = "<small>Próximo remédio</small><b>" + best.t + "</b> · " + esc(best.n) + " <span>" + esc(best.dose) + "</span>";
   $("meds").innerHTML = (d.meds || []).map((m) =>
     "<div class=\"card med " + (m.enabled ? "" : "off") + "\"><div class=\"ic\">" + (m.liquid ? "💧" : "💊") + "</div><div><b>" + esc(m.name) +
     "</b><div class=\"mut\">" + esc(m.dose) + " · " + (m.liquid ? "líquido" : "cápsula") + "</div><div class=\"times\">" +
-    (m.times || []).slice().sort().map((t) => "<i>" + t + "</i>").join("") + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
+    (m.times || []).slice().sort().map((t) => { const k = taken.has(m.name + "|" + t); return "<i class=\"" + (k ? "ok" : "") + "\">" + (k ? "✓ " : "") + t + "</i>"; }).join("") + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
   $("hist").innerHTML = (d.events || []).map((e) => {
     const w = new Date(e.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     return "<li>" + (e.type === "taken" ? "✅" : "⏰") + " <b>" + esc(e.med) + "</b> <span class=\"mut\">" + (e.type === "taken" ? "tomado" : "hora de tomar") + " · " + w + "</span></li>";
@@ -88,7 +103,8 @@ async function load() {
   if (!C) { $("who").textContent = "Sem convite"; $("empty").hidden = false; $("btnPush").hidden = true; return; }
   try {
     const r = await fetch("/api/room?c=" + C, { cache: "no-store" });
-    if (r.status === 404) { $("who").textContent = "Aguardando dados do app…"; return; }
+    if (r.status === 404) { $("who").textContent = "Aguardando dados do app… (no app, toque em Convidar)"; return; }
+    if (!r.ok) { $("who").textContent = "Erro no servidor (" + r.status + ")"; return; }
     draw(await r.json());
   } catch (e) { $("who").textContent = "Sem conexão"; }
 }
