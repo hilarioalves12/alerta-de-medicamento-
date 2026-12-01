@@ -16,7 +16,8 @@ class HistoryActivity : AppCompatActivity() {
         setContentView(R.layout.activity_history)
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         val box = findViewById<LinearLayout>(R.id.box)
-        val items = DoseLog.load(this).sortedByDescending { it.at }
+        val cur = Profiles.currentId(this)
+        val items = DoseLog.load(this).filter { it.profileId == cur }.sortedByDescending { it.at }
         findViewById<View>(R.id.empty).visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
 
         val now = System.currentTimeMillis()

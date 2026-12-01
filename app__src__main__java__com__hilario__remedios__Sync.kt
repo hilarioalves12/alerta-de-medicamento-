@@ -26,19 +26,22 @@ object Sync {
         p(c).edit().putString("url", u).apply()
     }
 
-    fun code(c: Context): String {
-        var v = p(c).getString("code", null)
-        if (v == null) { v = UUID.randomUUID().toString().replace("-", "").take(10); p(c).edit().putString("code", v).apply() }
+    // Cada perfil tem seu próprio código (link) e sua própria senha de envio
+    fun code(c: Context, pid: Long = Profiles.currentId(c)): String {
+        val saved = p(c).getString("code_$pid", null) ?: (if (pid == 1L) p(c).getString("code", null) else null)
+        val v = saved ?: UUID.randomUUID().toString().replace("-", "").take(10)
+        if (saved == null) p(c).edit().putString("code_$pid", v).apply()
         return v
     }
 
-    private fun secret(c: Context): String {
-        var v = p(c).getString("secret", null)
-        if (v == null) { v = UUID.randomUUID().toString().replace("-", ""); p(c).edit().putString("secret", v).apply() }
+    fun secret(c: Context, pid: Long = Profiles.currentId(c)): String {
+        val saved = p(c).getString("secret_$pid", null) ?: (if (pid == 1L) p(c).getString("secret", null) else null)
+        val v = saved ?: UUID.randomUUID().toString().replace("-", "")
+        if (saved == null) p(c).edit().putString("secret_$pid", v).apply()
         return v
     }
 
-    fun link(c: Context) = baseUrl(c) + "/?c=" + code(c)
+    fun link(c: Context, pid: Long = Profiles.currentId(c)) = baseUrl(c) + "/?c=" + code(c, pid)
 
     // devolve "ok" ou a descrição do erro
     private fun post(c: Context, path: String, body: JSONObject): String {
@@ -62,29 +65,36 @@ object Sync {
         }
     }
 
-    // onDone é chamado numa thread de fundo com "ok" ou o erro
+    // Envia o estado de todos os perfis. onDone roda numa thread de fundo com "ok" ou o erro.
     fun pushState(c: Context, onDone: ((String) -> Unit)? = null) {
         val app = c.applicationContext
         thread {
             val taken = DoseLog.todayKeys(app)
-            val meds = JSONArray()
-            val tk = JSONArray()
-            for (m in Store.load(app).filter { !it.archived }) {
-                meds.put(JSONObject()
-                    .put("name", m.name).put("dose", m.doseShort()).put("liquid", m.liquid)
-                    .put("times", JSONArray(m.times)).put("enabled", m.enabled))
-                for (t in m.times) if ("${m.id}|$t" in taken) tk.put(JSONObject().put("med", m.name).put("time", t))
+            val all = Store.load(app)
+            var result = "ok"
+            for (pr in Profiles.all(app)) {
+                val meds = JSONArray()
+                val tk = JSONArray()
+                for (m in all.filter { !it.archived && it.profileId == pr.id }) {
+                    meds.put(JSONObject()
+                        .put("name", m.name).put("dose", m.doseShort()).put("liquid", m.liquid)
+                        .put("times", JSONArray(m.times)).put("enabled", m.enabled))
+                    for (t in m.times) if ("${m.id}|$t" in taken) tk.put(JSONObject().put("med", m.name).put("time", t))
+                }
+                val r = post(app, "/api/sync", JSONObject()
+                    .put("code", code(app, pr.id)).put("secret", secret(app, pr.id))
+                    .put("patient", pr.name).put("meds", meds)
+                    .put("taken", tk).put("day", DoseLog.dayKey(System.currentTimeMillis())))
+                if (r != "ok") result = r
             }
-            val r = post(app, "/api/sync", JSONObject().put("code", code(app)).put("secret", secret(app))
-                .put("patient", Store.patient(app)).put("meds", meds)
-                .put("taken", tk).put("day", DoseLog.dayKey(System.currentTimeMillis())))
-            onDone?.invoke(r)
+            onDone?.invoke(result)
         }
     }
 
     // chamar fora da thread principal
     fun event(c: Context, type: String, m: Med, time: String) {
-        post(c, "/api/event", JSONObject().put("code", code(c)).put("secret", secret(c))
+        post(c, "/api/event", JSONObject()
+            .put("code", code(c, m.profileId)).put("secret", secret(c, m.profileId))
             .put("type", type).put("med", m.name).put("dose", m.doseShort()).put("time", time)
             .put("day", DoseLog.dayKey(System.currentTimeMillis())))
     }

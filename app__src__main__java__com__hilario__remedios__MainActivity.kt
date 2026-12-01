@@ -58,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.fabAdd).setOnClickListener { startActivity(Intent(this, EditActivity::class.java)) }
         findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
-        tvPatient.setOnClickListener { askPatient() }
+        tvPatient.setOnClickListener { profileMenu() }
         findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
         cardWarn.setOnClickListener { fixPermission() }
         tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         Scheduler.rescheduleAll(this)
         Sync.pushState(this)
+        if (!Profiles.asked(this)) firstProfile()
     }
 
     override fun onResume() {
@@ -75,9 +76,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        val p = Store.patient(this)
-        tvPatient.text = if (p.isBlank()) "Toque para informar o nome do paciente" else "Paciente: $p  ✎"
-        val all = Store.load(this)
+        val curId = Profiles.currentId(this)
+        tvPatient.text = "👤  " + Profiles.name(this, curId) + "  ▾"
+        val all = Store.load(this).filter { it.profileId == curId }
         val meds = all.filter { !it.archived }
         val arch = all.filter { it.archived }
         val taken = DoseLog.todayKeys(this)
@@ -147,7 +148,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateProgress() {
-        val meds = Store.load(this).filter { !it.archived && it.enabled }
+        val meds = Store.load(this).filter { !it.archived && it.enabled && it.profileId == Profiles.currentId(this) }
         val taken = DoseLog.todayKeys(this)
         var total = 0
         var done = 0
@@ -210,7 +211,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "Acompanhe meus remédios por aqui: " + Sync.link(this))
+                        .putExtra(Intent.EXTRA_TEXT, "Acompanhe os remédios de " + Profiles.name(this, Profiles.currentId(this)) + " por aqui: " + Sync.link(this))
                     startActivity(Intent.createChooser(send, "Convidar alguém"))
                 }
             }.setNegativeButton("Cancelar", null).show()
@@ -254,11 +255,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askPatient() {
+    private fun nameDialog(title: String, initial: String, onOk: (String) -> Unit) {
         val et = EditText(this)
-        et.hint = "Nome do paciente"; et.setText(Store.patient(this))
-        MaterialAlertDialogBuilder(this).setTitle("Quem toma os remédios?").setView(et)
-            .setPositiveButton("Salvar") { _, _ -> Store.setPatient(this, et.text.toString().trim()); Sync.pushState(this); render() }
-            .setNegativeButton("Cancelar", null).show()
+        et.hint = "Nome"
+        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        et.setText(initial)
+        et.setSelection(et.text.length)
+        MaterialAlertDialogBuilder(this).setTitle(title).setView(et)
+            .setPositiveButton("Salvar") { _, _ ->
+                val n = et.text.toString().trim()
+                if (n.isNotEmpty()) onOk(n)
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun firstProfile() {
+        Profiles.setAsked(this)
+        val id = Profiles.currentId(this)
+        val now = Profiles.name(this, id)
+        nameDialog("Quem vai tomar os remédios?", if (now == "Meu perfil") "" else now) { n ->
+            Profiles.rename(this, id, n)
+            Sync.pushState(this)
+            render()
+        }
+    }
+
+    private fun profileMenu() {
+        val ps = Profiles.all(this)
+        val cur = Profiles.currentId(this)
+        val items = ps.map { (if (it.id == cur) "✓  " else "      ") + it.name }.toMutableList()
+        items.add("➕  Novo perfil")
+        items.add("✏️  Renomear este perfil")
+        if (ps.size > 1) items.add("🗑  Excluir este perfil")
+        MaterialAlertDialogBuilder(this).setTitle("Perfis")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which < ps.size) {
+                    Profiles.setCurrent(this, ps[which].id)
+                    render()
+                } else if (which == ps.size) {
+                    nameDialog("Novo perfil", "") { n ->
+                        val id = Profiles.add(this, n)
+                        Profiles.setCurrent(this, id)
+                        Sync.pushState(this)
+                        render()
+                    }
+                } else if (which == ps.size + 1) {
+                    nameDialog("Renomear perfil", Profiles.name(this, cur)) { n ->
+                        Profiles.rename(this, cur, n)
+                        Sync.pushState(this)
+                        render()
+                    }
+                } else {
+                    confirmDeleteProfile(cur)
+                }
+            }.setNegativeButton("Fechar", null).show()
+    }
+
+    private fun confirmDeleteProfile(id: Long) {
+        MaterialAlertDialogBuilder(this).setTitle("Excluir " + Profiles.name(this, id) + "?")
+            .setMessage("Os remédios e o histórico deste perfil serão apagados.")
+            .setPositiveButton("Excluir") { _, _ ->
+                Store.load(this).filter { it.profileId == id }.forEach { Scheduler.cancelAll(this, it.id) }
+                Profiles.delete(this, id)
+                Sync.pushState(this)
+                render()
+            }.setNegativeButton("Cancelar", null).show()
     }
 }

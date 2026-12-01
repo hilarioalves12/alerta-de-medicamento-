@@ -15,7 +15,8 @@ data class Med(
     var times: MutableList<String>,
     var contact: String,
     var enabled: Boolean = true,
-    var archived: Boolean = false
+    var archived: Boolean = false,
+    var profileId: Long = 1L
 ) {
     private fun amt() = if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
     fun doseShort() = amt() + if (liquid) " ml" else " mg"
@@ -35,7 +36,7 @@ object Store {
             for (j in 0 until t.length()) times.add(t.getString(j))
             out.add(Med(o.getLong("id"), o.getString("name"), o.getBoolean("liquid"),
                 o.getDouble("amount"), times, o.optString("contact", ""),
-                o.optBoolean("enabled", true), o.optBoolean("archived", false)))
+                o.optBoolean("enabled", true), o.optBoolean("archived", false), o.optLong("profileId", 1L)))
         }
         return out
     }
@@ -45,15 +46,82 @@ object Store {
         for (m in list) arr.put(JSONObject()
             .put("id", m.id).put("name", m.name).put("liquid", m.liquid).put("amount", m.amount)
             .put("times", JSONArray(m.times)).put("contact", m.contact)
-            .put("enabled", m.enabled).put("archived", m.archived))
+            .put("enabled", m.enabled).put("archived", m.archived).put("profileId", m.profileId))
         prefs(c).edit().putString("meds", arr.toString()).apply()
     }
 
+    // legado (antes dos perfis)
     fun patient(c: Context): String = prefs(c).getString("patient", "") ?: ""
-    fun setPatient(c: Context, n: String) = prefs(c).edit().putString("patient", n).apply()
 }
 
-data class Dose(val medId: Long, val name: String, val dose: String, val time: String, val at: Long)
+data class Profile(val id: Long, var name: String)
+
+object Profiles {
+    private fun prefs(c: Context) = c.getSharedPreferences("remedios", Context.MODE_PRIVATE)
+
+    private fun saveAll(c: Context, l: List<Profile>) {
+        val arr = JSONArray()
+        for (p in l) arr.put(JSONObject().put("id", p.id).put("name", p.name))
+        prefs(c).edit().putString("profiles", arr.toString()).apply()
+    }
+
+    fun all(c: Context): MutableList<Profile> {
+        val arr = JSONArray(prefs(c).getString("profiles", "[]") ?: "[]")
+        if (arr.length() == 0) {
+            val legacy = Store.patient(c)
+            val p = Profile(1L, legacy.ifBlank { "Meu perfil" })
+            saveAll(c, listOf(p))
+            prefs(c).edit().putLong("current", 1L).apply()
+            return mutableListOf(p)
+        }
+        val out = mutableListOf<Profile>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(Profile(o.getLong("id"), o.getString("name")))
+        }
+        return out
+    }
+
+    fun currentId(c: Context): Long {
+        val ps = all(c)
+        val cur = prefs(c).getLong("current", -1L)
+        return if (ps.any { it.id == cur }) cur else ps.first().id
+    }
+
+    fun setCurrent(c: Context, id: Long) = prefs(c).edit().putLong("current", id).apply()
+
+    fun name(c: Context, id: Long): String = all(c).find { it.id == id }?.name ?: "Paciente"
+
+    fun add(c: Context, name: String): Long {
+        val ps = all(c)
+        val p = Profile(System.currentTimeMillis(), name)
+        ps.add(p)
+        saveAll(c, ps)
+        return p.id
+    }
+
+    fun rename(c: Context, id: Long, name: String) {
+        val ps = all(c)
+        ps.find { it.id == id }?.name = name
+        saveAll(c, ps)
+    }
+
+    // apaga o perfil, seus remédios e seu histórico
+    fun delete(c: Context, id: Long) {
+        val ps = all(c)
+        if (ps.size <= 1) return
+        ps.removeAll { it.id == id }
+        saveAll(c, ps)
+        Store.save(c, Store.load(c).filter { it.profileId != id })
+        DoseLog.removeProfile(c, id)
+        if (prefs(c).getLong("current", -1L) == id) setCurrent(c, ps.first().id)
+    }
+
+    fun asked(c: Context): Boolean = prefs(c).getBoolean("profile_asked", false)
+    fun setAsked(c: Context) = prefs(c).edit().putBoolean("profile_asked", true).apply()
+}
+
+data class Dose(val medId: Long, val name: String, val dose: String, val time: String, val at: Long, val profileId: Long = 1L)
 
 object DoseLog {
     private fun prefs(c: Context) = c.getSharedPreferences("remedios", Context.MODE_PRIVATE)
@@ -65,14 +133,14 @@ object DoseLog {
         val out = mutableListOf<Dose>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            out.add(Dose(o.getLong("m"), o.getString("n"), o.getString("d"), o.getString("t"), o.getLong("a")))
+            out.add(Dose(o.getLong("m"), o.getString("n"), o.getString("d"), o.getString("t"), o.getLong("a"), o.optLong("p", 1L)))
         }
         return out
     }
 
     private fun save(c: Context, l: List<Dose>) {
         val arr = JSONArray()
-        for (d in l) arr.put(JSONObject().put("m", d.medId).put("n", d.name).put("d", d.dose).put("t", d.time).put("a", d.at))
+        for (d in l) arr.put(JSONObject().put("m", d.medId).put("n", d.name).put("d", d.dose).put("t", d.time).put("a", d.at).put("p", d.profileId))
         prefs(c).edit().putString("log", arr.toString()).apply()
     }
 
@@ -85,7 +153,7 @@ object DoseLog {
     fun add(c: Context, m: Med, time: String): Boolean {
         if ("${m.id}|$time" in todayKeys(c)) return false
         val l = load(c)
-        l.add(Dose(m.id, m.name, m.doseShort(), time, System.currentTimeMillis()))
+        l.add(Dose(m.id, m.name, m.doseShort(), time, System.currentTimeMillis(), m.profileId))
         save(c, l.takeLast(500))
         return true
     }
@@ -93,5 +161,9 @@ object DoseLog {
     fun remove(c: Context, medId: Long, time: String) {
         val today = dayKey(System.currentTimeMillis())
         save(c, load(c).filterNot { it.medId == medId && it.time == time && dayKey(it.at) == today })
+    }
+
+    fun removeProfile(c: Context, profileId: Long) {
+        save(c, load(c).filter { it.profileId != profileId })
     }
 }

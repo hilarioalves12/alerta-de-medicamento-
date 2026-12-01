@@ -51,7 +51,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (index < Scheduler.SNOOZE_INDEX && time.isNotEmpty())
             Scheduler.set(c, medId, index, time, Scheduler.nextTrigger(time, System.currentTimeMillis() + 60_000))
 
-        val who = Store.patient(c).ifBlank { "o paciente" }
+        val who = Profiles.name(c, med.profileId)
         val msg = "Esta na hora de $who tomar ${med.name} (${med.doseShort()}). Horario: $time."
         val contact = med.contact.trim()
         val isEmail = contact.contains("@")
@@ -76,8 +76,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val b = NotificationCompat.Builder(c, MedApp.CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("💊 Hora do remédio")
-            .setContentText("${med.name} — ${med.doseShort()} (${time})")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("${med.name}\n${med.doseText()} · $time"))
+            .setContentText("$who · ${med.name} — ${med.doseShort()} ($time)")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$who\n${med.name} · ${med.doseText()} · $time"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

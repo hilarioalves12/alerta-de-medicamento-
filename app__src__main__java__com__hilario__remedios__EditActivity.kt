@@ -96,7 +96,7 @@ class EditActivity : AppCompatActivity() {
         if (times.isEmpty()) { toast("Adicione pelo menos um horário"); return }
         val contact = etContact.text.toString().trim()
         pending = Med(editing?.id ?: System.currentTimeMillis(), name,
-            toggle.checkedButtonId == R.id.btnLiquid, dose, times.toMutableList(), contact, editing?.enabled ?: true)
+            toggle.checkedButtonId == R.id.btnLiquid, dose, times.toMutableList(), contact, editing?.enabled ?: true, false, editing?.profileId ?: Profiles.currentId(this))
         val needSms = contact.isNotEmpty() && !contact.contains("@") &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED
         if (needSms) smsPerm.launch(Manifest.permission.SEND_SMS) else persist()

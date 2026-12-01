@@ -9,15 +9,18 @@ object Backup {
     private fun s(c: Context) = c.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
     fun export(c: Context): String {
-        val sync = JSONObject()
-            .put("url", s(c).getString("url", "") ?: "")
-            .put("code", s(c).getString("code", "") ?: "")
-            .put("secret", s(c).getString("secret", "") ?: "")
-        return JSONObject().put("app", "remedios").put("version", 1)
+        val profiles = JSONArray()
+        val codes = JSONObject()
+        for (p in Profiles.all(c)) {
+            profiles.put(JSONObject().put("id", p.id).put("name", p.name))
+            codes.put(p.id.toString(), JSONObject().put("code", Sync.code(c, p.id)).put("secret", Sync.secret(c, p.id)))
+        }
+        return JSONObject().put("app", "remedios").put("version", 2)
+            .put("profiles", profiles).put("current", Profiles.currentId(c))
             .put("meds", JSONArray(r(c).getString("meds", "[]") ?: "[]"))
             .put("log", JSONArray(r(c).getString("log", "[]") ?: "[]"))
-            .put("patient", Store.patient(c))
-            .put("sync", sync).toString(2)
+            .put("sync", JSONObject().put("url", Sync.baseUrl(c)).put("codes", codes))
+            .toString(2)
     }
 
     private fun parse(text: String): JSONObject? {
@@ -34,29 +37,51 @@ object Backup {
                 val d = log.getJSONObject(i)
                 d.getLong("m"); d.getString("n"); d.getString("d"); d.getString("t"); d.getLong("a")
             }
+            if (o.has("profiles")) {
+                val ps = o.getJSONArray("profiles")
+                if (ps.length() == 0) return null
+                for (i in 0 until ps.length()) { val p = ps.getJSONObject(i); p.getLong("id"); p.getString("name") }
+            }
             return o
         } catch (e: Exception) {
             return null
         }
     }
 
-    // Substitui os dados atuais pelos do arquivo. Retorna false se o arquivo for inválido.
+    // Substitui os dados atuais pelos do arquivo (aceita backups antigos, sem perfis). false = arquivo inválido.
     fun import(c: Context, text: String): Boolean {
         val o = parse(text) ?: return false
         try { Store.load(c).forEach { Scheduler.cancelAll(c, it.id) } } catch (_: Exception) {}
-        r(c).edit()
-            .putString("meds", o.getJSONArray("meds").toString())
-            .putString("log", (o.optJSONArray("log") ?: JSONArray()).toString())
-            .putString("patient", o.optString("patient", ""))
-            .apply()
-        o.optJSONObject("sync")?.let { sy ->
-            val e = s(c).edit()
-            for (k in listOf("url", "code", "secret")) {
-                val v = sy.optString(k, "")
-                if (v.isNotBlank()) e.putString(k, v)
+        val e = r(c).edit()
+        val se = s(c).edit()
+        val sy = o.optJSONObject("sync")
+        e.putString("meds", o.getJSONArray("meds").toString())
+        e.putString("log", (o.optJSONArray("log") ?: JSONArray()).toString())
+        if (o.has("profiles")) {
+            e.putString("profiles", o.getJSONArray("profiles").toString())
+            e.putLong("current", o.optLong("current", -1L))
+            val cs = sy?.optJSONObject("codes")
+            if (cs != null) {
+                for (k in cs.keys()) {
+                    val x = cs.optJSONObject(k) ?: continue
+                    val cd = x.optString("code", "")
+                    val sc = x.optString("secret", "")
+                    if (cd.isNotBlank()) se.putString("code_$k", cd)
+                    if (sc.isNotBlank()) se.putString("secret_$k", sc)
+                }
             }
-            e.apply()
+        } else {
+            val name = o.optString("patient", "").ifBlank { "Meu perfil" }
+            e.putString("profiles", JSONArray().put(JSONObject().put("id", 1L).put("name", name)).toString())
+            e.putLong("current", 1L)
+            if (sy != null) for (k in listOf("code", "secret")) {
+                val v = sy.optString(k, "")
+                if (v.isNotBlank()) se.putString(k, v)
+            }
         }
+        val url = sy?.optString("url", "") ?: ""
+        if (url.isNotBlank()) se.putString("url", url)
+        e.apply(); se.apply()
         return true
     }
 }
