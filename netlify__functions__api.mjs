@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
+import { randomUUID } from "node:crypto";
 
 const store = getStore("remedios");
 const json = (o, s = 200) =>
@@ -13,7 +14,22 @@ async function vapid() {
   return k.publicKey;
 }
 
+const newTopic = () => "remedios-" + randomUUID().replace(/-/g, "");
+
+// Aviso pelo app ntfy (funciona bem no iPhone). O nome do tópico é o segredo de quem acompanha.
+async function ntfy(r, payload) {
+  if (!r.ntfy) return;
+  try {
+    await fetch("https://ntfy.sh", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic: r.ntfy, title: payload.title, message: payload.body, priority: payload.priority || 3, tags: payload.tags || ["pill"], click: payload.url }),
+    });
+  } catch (_) {}
+}
+
 async function notify(r, key, payload) {
+  const nt = ntfy(r, payload);
   await vapid();
   const dead = new Set();
   await Promise.allSettled((r.subs || []).map(async (s) => {
@@ -21,6 +37,7 @@ async function notify(r, key, payload) {
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) dead.add(s.endpoint); }
   }));
   if (dead.size) { r.subs = r.subs.filter((s) => !dead.has(s.endpoint)); await store.setJSON(key, r); }
+  await nt;
 }
 
 export default async (req) => {
@@ -44,7 +61,8 @@ export default async (req) => {
       if (!okCode(c)) return json({ error: "bad_code" }, 400);
       const r = await store.get("room:" + c, { type: "json" });
       if (!r) return json({ error: "not_found" }, 404);
-      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "" });
+      if (!r.ntfy) { r.ntfy = newTopic(); await store.setJSON("room:" + c, r); }
+      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "", ntfy: r.ntfy });
     }
 
     if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -65,7 +83,7 @@ export default async (req) => {
 
     if (path === "test") {
       if (!r) return json({ error: "not_found" }, 404);
-      await notify(r, key, { title: "✅ Avisos funcionando", body: "Você vai receber os lembretes dos remédios aqui.", url: "/?c=" + c });
+      await notify(r, key, { title: "✅ Avisos funcionando", body: "Você vai receber os lembretes dos remédios aqui.", url: url.origin + "/?c=" + c, tags: ["white_check_mark"] });
       return json({ ok: true });
     }
 
@@ -73,6 +91,7 @@ export default async (req) => {
       if (!body.secret || String(body.secret).length < 12) return json({ error: "bad_secret" }, 400);
       if (r && r.secret !== body.secret) return json({ error: "forbidden" }, 403);
       if (!r) r = { secret: body.secret, patient: "", meds: [], events: [], subs: [] };
+      if (!r.ntfy) r.ntfy = newTopic();
 
       if (path === "sync") {
         r.patient = String(body.patient || "").slice(0, 60);
@@ -99,8 +118,8 @@ export default async (req) => {
       await store.setJSON(key, r);
       const who = r.patient || "O paciente";
       await notify(r, key, type === "taken"
-        ? { title: "✅ Remédio tomado", body: `${who} tomou ${med} (${dose}).`, url: "/?c=" + c }
-        : { title: "💊 Hora do remédio", body: `${who} deve tomar ${med} (${dose}) às ${time}.`, url: "/?c=" + c });
+        ? { title: "✅ Remédio tomado", body: `${who} tomou ${med} (${dose}).`, url: url.origin + "/?c=" + c, tags: ["white_check_mark"] }
+        : { title: "💊 Hora do remédio", body: `${who} deve tomar ${med} (${dose}) às ${time}.`, url: url.origin + "/?c=" + c, priority: 5, tags: ["pill"] });
       return json({ ok: true });
     }
     return json({ error: "not_found" }, 404);

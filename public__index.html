@@ -28,6 +28,9 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 .bar{height:10px;border-radius:5px;background:var(--pc);overflow:hidden;margin-bottom:10px}
 .bar div{height:100%;width:0;background:var(--pri);border-radius:5px;transition:width .4s}
 .times i.ok{background:var(--pri);color:var(--bg)}
+.topic{font-family:ui-monospace,Menlo,monospace;word-break:break-all;background:var(--pc);color:var(--pri);padding:12px;border-radius:12px;margin:10px 0;font-size:14px}
+ol{padding-left:20px;margin:0 0 6px}
+a{color:var(--pri)}
 .ic{width:46px;height:46px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font-size:22px;flex:none}
 .mut{color:var(--mut);font-size:14px}
 .times{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
@@ -47,7 +50,17 @@ button[hidden],.box[hidden]{display:none}
   <div class="box" id="empty" hidden>Abra o link de convite que veio do app de remédios para acompanhar alguém.</div>
   <div class="card next" id="next" hidden></div>
   <div class="card" id="prog" hidden><small class="mut">HOJE</small><div class="big" id="progTxt"></div><div class="bar"><div id="barFill"></div></div><div class="mut" id="progNote"></div></div>
-  <h2>Avisos neste aparelho</h2>
+  <h2>Avisos no iPhone (recomendado)</h2>
+  <div class="card" id="ntfyBox" hidden>
+    <ol>
+      <li>Instale o app gratuito <a href="https://apps.apple.com/app/id1625396347">ntfy</a>.</li>
+      <li>Abra o ntfy, toque em <b>+</b> e cole o nome abaixo (deixe o servidor padrão).</li>
+      <li>Toque em <b>Assinar</b>. Os avisos passam a chegar lá.</li>
+    </ol>
+    <div class="topic" id="topic"></div>
+    <button id="btnCopy" class="alt">Copiar nome do tópico</button>
+  </div>
+  <h2>Avisos neste aparelho (opcional)</h2>
   <div class="box" id="install" hidden>Para receber avisos no iPhone: toque em <b>Compartilhar</b> (quadrado com seta) → <b>Adicionar à Tela de Início</b>. Depois abra o app pelo ícone novo e toque em “Ativar avisos”.</div>
   <button id="btnPush">🔔 Ativar avisos</button>
   <button id="btnTest" class="alt" hidden>Enviar aviso de teste</button>
@@ -73,6 +86,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 
 function draw(d) {
   const up = d.updated ? new Date(d.updated) : null;
+  if (d.ntfy) { $("topic").textContent = d.ntfy; $("ntfyBox").hidden = false; }
+  $("btnTest").hidden = false;
   $("who").textContent = (d.patient ? "Acompanhando " + d.patient : "Acompanhando") + (up ? " · atualizado " + p2(up.getHours()) + ":" + p2(up.getMinutes()) : "");
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
   let best = null;
@@ -127,9 +142,14 @@ async function ativar() {
     localStorage.setItem("pushOn", "1"); ok();
   } catch (e) { msg("Não foi possível ativar: " + e.message); }
 }
-function ok() { $("btnPush").textContent = "✓ Avisos ativados"; $("btnTest").hidden = false; }
+function ok() { $("btnPush").textContent = "✓ Avisos ativados"; }
 
 $("btnPush").onclick = ativar;
+$("btnCopy").onclick = async () => {
+  const t = $("topic").textContent;
+  try { await navigator.clipboard.writeText(t); msg("Nome copiado. Cole no app ntfy."); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($("topic")); getSelection().removeAllRanges(); getSelection().addRange(r); msg("Segure o texto e toque em Copiar."); }
+};
 $("btnTest").onclick = async () => { await fetch("/api/test", { method: "POST", body: JSON.stringify({ code: C }) }); msg("Aviso de teste enviado."); };
 if (ios && !standalone) { $("btnPush").hidden = true; $("install").hidden = false; }
 else if (localStorage.getItem("pushOn")) ok();
