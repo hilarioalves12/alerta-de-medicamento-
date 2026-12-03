@@ -114,6 +114,7 @@ object Profiles {
         saveAll(c, ps)
         Store.save(c, Store.load(c).filter { it.profileId != id })
         DoseLog.removeProfile(c, id)
+        Measures.removeProfile(c, id)
         if (prefs(c).getLong("current", -1L) == id) setCurrent(c, ps.first().id)
     }
 
@@ -165,5 +166,58 @@ object DoseLog {
 
     fun removeProfile(c: Context, profileId: Long) {
         save(c, load(c).filter { it.profileId != profileId })
+    }
+}
+
+// Aferições: pa (v1=sistólica, v2=diastólica), gl (mg/dL), bpm, spo2 (%)
+data class Measure(val id: String, val profileId: Long, val type: String, val v1: Double, val v2: Double, val at: Long)
+
+object Measures {
+    val types = listOf("pa", "gl", "bpm", "spo2")
+    private fun prefs(c: Context) = c.getSharedPreferences("remedios", Context.MODE_PRIVATE)
+
+    fun load(c: Context): MutableList<Measure> {
+        val arr = JSONArray(prefs(c).getString("measures", "[]") ?: "[]")
+        val out = mutableListOf<Measure>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(Measure(o.getString("id"), o.getLong("p"), o.getString("t"), o.getDouble("a"), o.getDouble("b"), o.getLong("at")))
+        }
+        return out
+    }
+
+    private fun save(c: Context, l: List<Measure>) {
+        val arr = JSONArray()
+        for (m in l) arr.put(JSONObject().put("id", m.id).put("p", m.profileId).put("t", m.type).put("a", m.v1).put("b", m.v2).put("at", m.at))
+        prefs(c).edit().putString("measures", arr.toString()).apply()
+    }
+
+    fun forProfile(c: Context, pid: Long): List<Measure> = load(c).filter { it.profileId == pid }.sortedByDescending { it.at }
+
+    // false se já existia (mesmo id) ou o tipo é inválido
+    fun add(c: Context, m: Measure): Boolean {
+        if (m.type !in types) return false
+        val l = load(c)
+        if (l.any { it.id == m.id }) return false
+        l.add(m)
+        save(c, l.sortedBy { it.at }.takeLast(1000))
+        return true
+    }
+
+    fun delete(c: Context, id: String) = save(c, load(c).filter { it.id != id })
+    fun removeProfile(c: Context, pid: Long) = save(c, load(c).filter { it.profileId != pid })
+
+    private fun num(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else x.toString()
+    fun value(m: Measure): String = when (m.type) {
+        "pa" -> num(m.v1) + "/" + num(m.v2) + " mmHg"
+        "gl" -> num(m.v1) + " mg/dL"
+        "bpm" -> num(m.v1) + " bpm"
+        else -> num(m.v1) + " %"
+    }
+    fun label(t: String): String = when (t) {
+        "pa" -> "Pressão arterial"; "gl" -> "Glicemia"; "bpm" -> "Batimentos"; else -> "Oxigênio no sangue"
+    }
+    fun icon(t: String): String = when (t) {
+        "pa" -> "🩺"; "gl" -> "🩸"; "bpm" -> "❤️"; else -> "🌬️"
     }
 }

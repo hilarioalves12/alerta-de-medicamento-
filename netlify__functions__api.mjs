@@ -14,6 +14,10 @@ async function vapid() {
   return k.publicKey;
 }
 
+const MT = ["pa", "gl", "bpm", "spo2"];
+const okM = (m) => m && MT.includes(m.type) && Number.isFinite(+m.v1) && +m.v1 > 0 && Number.isFinite(+m.at) && +m.at > 0;
+const cleanM = (m) => ({ id: String(m.id).slice(0, 40), type: m.type, v1: +m.v1, v2: Number.isFinite(+m.v2) ? +m.v2 : 0, at: +m.at });
+
 const newTopic = () => "remedios-" + randomUUID().replace(/-/g, "");
 
 // Aviso pelo app ntfy (funciona bem no iPhone). O nome do tópico é o segredo de quem acompanha.
@@ -62,7 +66,7 @@ export default async (req) => {
       const r = await store.get("room:" + c, { type: "json" });
       if (!r) return json({ error: "not_found" }, 404);
       if (!r.ntfy) { r.ntfy = newTopic(); await store.setJSON("room:" + c, r); }
-      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "", ntfy: r.ntfy });
+      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "", remote: r.remote || [], measures: r.measures || [], mremote: r.mremote || [], ntfy: r.ntfy });
     }
 
     if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -87,6 +91,42 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    if (path === "take") {
+      if (!r) return json({ error: "not_found" }, 404);
+      const med = String(body.med || "").slice(0, 80), time = String(body.time || "").slice(0, 5);
+      const day = String(body.day || "").slice(0, 10);
+      const m = (r.meds || []).find((x) => x.name === med && (x.times || []).includes(time));
+      if (!m || !day) return json({ error: "bad_dose" }, 400);
+      if (r.takenDay !== day) { r.takenDay = day; r.taken = []; r.remote = []; }
+      r.taken = r.taken || []; r.remote = r.remote || [];
+      if (r.taken.some((t) => t.med === med && t.time === time)) return json({ ok: true });
+      r.taken.push({ med, time });
+      r.remote.push({ med, time });
+      r.events = [{ type: "taken", med, dose: m.dose || "", time, at: Date.now(), by: "acompanhante" }, ...(r.events || [])].slice(0, 30);
+      await store.setJSON(key, r);
+      return json({ ok: true });
+    }
+
+    if (path === "measure") {
+      if (!r) return json({ error: "not_found" }, 404);
+      const m = body.m || {};
+      if (!okM({ ...m, at: m.at > 0 ? m.at : Date.now() }) || (m.type === "pa" && !(+m.v2 > 0))) return json({ error: "bad_measure" }, 400);
+      const rec = cleanM({ id: "w" + Date.now() + Math.floor(Math.random() * 1000), type: m.type, v1: m.v1, v2: m.type === "pa" ? m.v2 : 0, at: m.at > 0 ? m.at : Date.now() });
+      r.measures = [rec, ...(r.measures || [])].sort((a, b) => b.at - a.at).slice(0, 400);
+      r.mremote = [...(r.mremote || []), rec].slice(-100);
+      await store.setJSON(key, r);
+      return json({ ok: true });
+    }
+
+    if (path === "ack") {
+      if (!r || !body.secret || r.secret !== body.secret) return json({ error: "forbidden" }, 403);
+      const items = Array.isArray(body.items) ? body.items : [];
+      r.remote = (r.remote || []).filter((x) => !items.some((t) => t.med === x.med && t.time === x.time));
+      if (Array.isArray(body.mids)) r.mremote = (r.mremote || []).filter((x) => !body.mids.includes(x.id));
+      await store.setJSON(key, r);
+      return json({ ok: true });
+    }
+
     if (path === "sync" || path === "event") {
       if (!body.secret || String(body.secret).length < 12) return json({ error: "bad_secret" }, 400);
       if (r && r.secret !== body.secret) return json({ error: "forbidden" }, 403);
@@ -97,9 +137,19 @@ export default async (req) => {
         r.patient = String(body.patient || "").slice(0, 60);
         r.meds = (Array.isArray(body.meds) ? body.meds : []).slice(0, 60);
         if (body.day) {
-          r.taken = (Array.isArray(body.taken) ? body.taken : []).slice(0, 300)
+          const day = String(body.day).slice(0, 10);
+          const local = (Array.isArray(body.taken) ? body.taken : []).slice(0, 300)
             .map((t) => ({ med: String(t.med || "").slice(0, 80), time: String(t.time || "").slice(0, 5) }));
-          r.takenDay = String(body.day).slice(0, 10);
+          const remote = r.takenDay === day ? (r.remote || []) : [];
+          r.taken = [...local, ...remote.filter((x) => !local.some((t) => t.med === x.med && t.time === x.time))];
+          r.remote = remote;
+          r.takenDay = day;
+        }
+        if (Array.isArray(body.measures)) {
+          const local = body.measures.filter((m) => okM(m) && m.id).slice(0, 300).map(cleanM);
+          const mremote = r.mremote || [];
+          r.measures = [...local, ...mremote.filter((x) => !local.some((m) => m.id === x.id))].sort((a, b) => b.at - a.at);
+          r.mremote = mremote;
         }
         r.updated = Date.now();
         await store.setJSON(key, r);
@@ -110,7 +160,7 @@ export default async (req) => {
       const type = body.type === "taken" ? "taken" : "alarm";
       if (type === "taken" && body.day) {
         const day = String(body.day).slice(0, 10);
-        if (r.takenDay !== day) { r.takenDay = day; r.taken = []; }
+        if (r.takenDay !== day) { r.takenDay = day; r.taken = []; r.remote = []; }
         r.taken = r.taken || [];
         if (!r.taken.some((t) => t.med === med && t.time === time)) r.taken.push({ med, time });
       }

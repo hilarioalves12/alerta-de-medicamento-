@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg">
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="20dp" android:paddingBottom="110dp">
+            <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Aferições" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+            <TextView android:id="@+id/tvWho" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:paddingTop="2dp" android:paddingBottom="12dp" android:textSize="15sp" android:textColor="@color/primary"/>
+            <com.google.android.material.chip.ChipGroup android:id="@+id/filters" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginBottom="12dp" app:singleSelection="true" app:selectionRequired="true">
+                <com.google.android.material.chip.Chip android:id="@+id/fAll" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Todas" android:checkable="true" android:checked="true"/>
+                <com.google.android.material.chip.Chip android:id="@+id/fPa" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PA" android:checkable="true"/>
+                <com.google.android.material.chip.Chip android:id="@+id/fGl" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Glicemia" android:checkable="true"/>
+                <com.google.android.material.chip.Chip android:id="@+id/fBpm" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batimentos" android:checkable="true"/>
+                <com.google.android.material.chip.Chip android:id="@+id/fSpo2" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SpO₂" android:checkable="true"/>
+            </com.google.android.material.chip.ChipGroup>
+            <LinearLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+            <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:padding="40dp" android:visibility="gone" android:textSize="16sp" android:textColor="@color/muted"
+                android:text="Nenhuma aferição registrada ainda.\nToque em “Registrar” para começar. Segure um registro para excluir."/>
+        </LinearLayout>
+    </ScrollView>
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton android:id="@+id/fabAdd"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end"
+        android:layout_margin="20dp" android:text="Registrar" app:icon="@drawable/ic_add"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

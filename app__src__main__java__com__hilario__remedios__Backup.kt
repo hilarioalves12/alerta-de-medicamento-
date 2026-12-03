@@ -19,6 +19,7 @@ object Backup {
             .put("profiles", profiles).put("current", Profiles.currentId(c))
             .put("meds", JSONArray(r(c).getString("meds", "[]") ?: "[]"))
             .put("log", JSONArray(r(c).getString("log", "[]") ?: "[]"))
+            .put("measures", JSONArray(r(c).getString("measures", "[]") ?: "[]"))
             .put("sync", JSONObject().put("url", Sync.baseUrl(c)).put("codes", codes))
             .toString(2)
     }
@@ -36,6 +37,11 @@ object Backup {
             for (i in 0 until log.length()) {
                 val d = log.getJSONObject(i)
                 d.getLong("m"); d.getString("n"); d.getString("d"); d.getString("t"); d.getLong("a")
+            }
+            val ms = o.optJSONArray("measures") ?: JSONArray()
+            for (i in 0 until ms.length()) {
+                val x = ms.getJSONObject(i)
+                x.getString("id"); x.getLong("p"); x.getString("t"); x.getDouble("a"); x.getDouble("b"); x.getLong("at")
             }
             if (o.has("profiles")) {
                 val ps = o.getJSONArray("profiles")
@@ -57,6 +63,7 @@ object Backup {
         val sy = o.optJSONObject("sync")
         e.putString("meds", o.getJSONArray("meds").toString())
         e.putString("log", (o.optJSONArray("log") ?: JSONArray()).toString())
+        e.putString("measures", (o.optJSONArray("measures") ?: JSONArray()).toString())
         if (o.has("profiles")) {
             e.putString("profiles", o.getJSONArray("profiles").toString())
             e.putLong("current", o.optLong("current", -1L))

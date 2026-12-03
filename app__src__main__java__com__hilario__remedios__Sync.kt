@@ -1,6 +1,7 @@
 package com.hilario.remedios
 
 import android.content.Context
+import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -81,14 +82,83 @@ object Sync {
                         .put("times", JSONArray(m.times)).put("enabled", m.enabled))
                     for (t in m.times) if ("${m.id}|$t" in taken) tk.put(JSONObject().put("med", m.name).put("time", t))
                 }
+                val ms = JSONArray()
+                for (m in Measures.forProfile(app, pr.id).take(300)) {
+                    ms.put(JSONObject().put("id", m.id).put("type", m.type).put("v1", m.v1).put("v2", m.v2).put("at", m.at))
+                }
                 val r = post(app, "/api/sync", JSONObject()
                     .put("code", code(app, pr.id)).put("secret", secret(app, pr.id))
                     .put("patient", pr.name).put("meds", meds)
-                    .put("taken", tk).put("day", DoseLog.dayKey(System.currentTimeMillis())))
+                    .put("taken", tk).put("measures", ms).put("day", DoseLog.dayKey(System.currentTimeMillis())))
                 if (r != "ok") result = r
             }
             onDone?.invoke(result)
         }
+    }
+
+    private fun get(c: Context, path: String): String? {
+        val base = baseUrl(c)
+        if (base.isBlank()) return null
+        return try {
+            val con = URL(base + path).openConnection() as HttpURLConnection
+            con.connectTimeout = 10000; con.readTimeout = 10000
+            val code = con.responseCode
+            val txt = if (code in 200..299) con.inputStream.bufferedReader().use { it.readText() } else null
+            con.disconnect()
+            txt
+        } catch (e: Exception) { null }
+    }
+
+    // Aplica no app as marcações de "tomado" feitas pelos acompanhantes no site. true se algo mudou.
+    // chamar fora da thread principal
+    fun pull(c: Context): Boolean {
+        val app = c.applicationContext
+        if (baseUrl(app).isBlank()) return false
+        var changed = false
+        val today = DoseLog.dayKey(System.currentTimeMillis())
+        for (pr in Profiles.all(app)) {
+            try {
+                val txt = get(app, "/api/room?c=" + code(app, pr.id)) ?: continue
+                val o = JSONObject(txt)
+                // aferições registradas pelos acompanhantes no site
+                val mr = o.optJSONArray("mremote")
+                if (mr != null && mr.length() > 0) {
+                    val ids = JSONArray()
+                    for (i in 0 until mr.length()) {
+                        val x = mr.getJSONObject(i)
+                        val mid = x.getString("id")
+                        if (Measures.add(app, Measure(mid, pr.id, x.optString("type"), x.optDouble("v1"), x.optDouble("v2", 0.0), x.getLong("at")))) changed = true
+                        ids.put(mid)
+                    }
+                    post(app, "/api/ack", JSONObject().put("code", code(app, pr.id)).put("secret", secret(app, pr.id))
+                        .put("items", JSONArray()).put("mids", ids))
+                    pushState(app)
+                }
+                if (o.optString("takenDay") != today) continue
+                val rm = o.optJSONArray("remote") ?: continue
+                val meds = Store.load(app)
+                val acked = JSONArray()
+                for (i in 0 until rm.length()) {
+                    val x = rm.getJSONObject(i)
+                    val name = x.optString("med")
+                    val time = x.optString("time")
+                    val m = meds.find { it.profileId == pr.id && !it.archived && it.name == name && time in it.times } ?: continue
+                    if (DoseLog.add(app, m, time)) {
+                        changed = true
+                        val nm = NotificationManagerCompat.from(app)
+                        val idx = m.times.indexOf(time)
+                        if (idx >= 0) nm.cancel(Scheduler.code(m.id, idx))
+                        nm.cancel(Scheduler.code(m.id, Scheduler.SNOOZE_INDEX))
+                    }
+                    acked.put(JSONObject().put("med", name).put("time", time))
+                }
+                if (acked.length() > 0) {
+                    post(app, "/api/ack", JSONObject().put("code", code(app, pr.id)).put("secret", secret(app, pr.id)).put("items", acked))
+                    pushState(app)
+                }
+            } catch (_: Exception) {}
+        }
+        return changed
     }
 
     // chamar fora da thread principal

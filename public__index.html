@@ -31,6 +31,24 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)
 .topic{font-family:ui-monospace,Menlo,monospace;word-break:break-all;background:var(--pc);color:var(--pri);padding:12px;border-radius:12px;margin:10px 0;font-size:14px}
 ol{padding-left:20px;margin:0 0 6px}
 a{color:var(--pri)}
+.mini{width:auto;padding:8px 14px;margin:0 0 0 8px;font-size:14px;border-radius:12px;background:var(--pri);color:var(--bg)}
+.next .mini{background:#fff;color:var(--pri)}
+.pend{background:var(--warn);color:var(--wi);border:0}
+.pend .mini{background:var(--wi);color:var(--warn)}
+.pend .nx{margin-top:10px;font-size:16px}
+.times i[data-t]:not(.ok){cursor:pointer;outline:1.5px dashed var(--pri)}
+.tabs{display:flex;gap:8px;margin:0 0 18px}
+.tabs button{margin:0;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.tabs button.on{background:var(--pri);color:var(--bg);border-color:var(--pri)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.chips button{width:auto;margin:0;padding:8px 14px;font-size:14px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.chips button.on{background:var(--pc);color:var(--pri);border-color:var(--pri)}
+.meas{display:flex;gap:14px;align-items:center}
+.meas .v{font-size:22px;font-weight:700}
+.when{margin-left:auto;text-align:center;font-weight:700;font-size:13px;line-height:1.35;color:var(--pri);background:var(--pc);padding:8px 12px;border-radius:12px;white-space:nowrap}
+.form label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.form input{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row2{display:flex;gap:10px}
 .ic{width:46px;height:46px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font-size:22px;flex:none}
 .mut{color:var(--mut);font-size:14px}
 .times{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
@@ -47,7 +65,10 @@ button[hidden],.box[hidden]{display:none}
 <main>
   <h1>Remédios</h1>
   <div class="who" id="who">Carregando…</div>
+  <div class="tabs"><button id="tabMeds" class="on">💊 Remédios</button><button id="tabMeas">🩺 Aferições</button></div>
+  <div id="paneMeds">
   <div class="box" id="empty" hidden>Abra o link de convite que veio do app de remédios para acompanhar alguém.</div>
+  <div class="card pend" id="pend" hidden></div>
   <div class="card next" id="next" hidden></div>
   <div class="card" id="prog" hidden><small class="mut">HOJE</small><div class="big" id="progTxt"></div><div class="bar"><div id="barFill"></div></div><div class="mut" id="progNote"></div></div>
   <h2>Avisos no iPhone (recomendado)</h2>
@@ -66,9 +87,31 @@ button[hidden],.box[hidden]{display:none}
   <button id="btnTest" class="alt" hidden>Enviar aviso de teste</button>
   <div class="mut" id="msg"></div>
   <h2>Remédios</h2>
+  <div class="mut" style="margin:-4px 0 10px">Toque em um horário para marcar como tomado.</div>
   <div id="meds"></div>
   <h2>Histórico</h2>
   <div class="card"><ul id="hist"></ul></div>
+  </div>
+  <div id="paneMeas" hidden>
+    <div class="chips" id="mFilter">
+      <button data-f="" class="on">Todas</button><button data-f="pa">PA</button><button data-f="gl">Glicemia</button><button data-f="bpm">Batimentos</button><button data-f="spo2">SpO₂</button>
+    </div>
+    <div class="card form">
+      <b>➕ Registrar aferição</b>
+      <div class="chips" id="mType" style="margin:12px 0 0">
+        <button data-k="pa" class="on">PA</button><button data-k="gl">Glicemia</button><button data-k="bpm">Batimentos</button><button data-k="spo2">SpO₂</button>
+      </div>
+      <div class="row2">
+        <div style="flex:1"><label id="l1">Sistólica (mmHg)</label><input id="v1" type="number" inputmode="decimal" step="any"></div>
+        <div style="flex:1" id="w2"><label>Diastólica (mmHg)</label><input id="v2" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <label>Data e hora</label>
+      <input id="when" type="datetime-local">
+      <button id="mSave" style="margin-top:14px">Registrar</button>
+      <div class="mut" id="mMsg"></div>
+    </div>
+    <div id="mList"></div>
+  </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -79,6 +122,7 @@ if (C) {
 }
 const esc = (s) => String(s).replace(/[&<>"\x27]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\x27": "&#39;" }[m]));
 const p2 = (n) => String(n).padStart(2, "0");
+const dayKey = () => { const n = new Date(); return n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate()); };
 const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const msg = (t) => ($("msg").textContent = t);
@@ -88,6 +132,7 @@ function draw(d) {
   const up = d.updated ? new Date(d.updated) : null;
   if (d.ntfy) { $("topic").textContent = d.ntfy; $("ntfyBox").hidden = false; }
   $("btnTest").hidden = false;
+  mData = d.measures || []; renderM();
   $("who").textContent = (d.patient ? "Acompanhando " + d.patient : "Acompanhando") + (up ? " · atualizado " + p2(up.getHours()) + ":" + p2(up.getMinutes()) : "");
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
   let best = null;
@@ -104,13 +149,21 @@ function draw(d) {
   $("barFill").style.width = (total ? Math.round(done * 100 / total) : 0) + "%";
   $("progTxt").textContent = total ? done + " de " + total + " doses" : "Sem doses hoje";
   $("progNote").textContent = !total ? "Nenhum lembrete ativo." : done === total ? "🎉 Tudo em dia hoje!" : "Faltam " + (total - done) + " para hoje.";
+  const btn = (n, t) => " <button class=\"mini\" data-m=\"" + esc(n) + "\" data-t=\"" + t + "\">✓ Tomou</button>";
+  const pend = [];
+  (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => {
+    const [h, mi] = t.split(":").map(Number), diff = mins - (h * 60 + mi);
+    if (diff >= 0 && diff <= 180 && !taken.has(m.name + "|" + t)) pend.push({ n: m.name, dose: m.dose, t });
+  }));
+  $("pend").hidden = !pend.length;
+  $("pend").innerHTML = "<b>⏰ Hora de tomar</b>" + pend.map((i) => "<div class=\"nx\">" + esc(i.n) + " <span>" + esc(i.dose) + "</span> · " + i.t + btn(i.n, i.t) + "</div>").join("");
   $("next").hidden = !best;
   if (best) $("next").innerHTML = "<small>" + (best.items.length > 1 ? "Próximos remédios" : "Próximo remédio") + "</small><b>" + best.t + "</b>" +
-    best.items.map((i) => "<div class=\"nx\">" + esc(i.n) + " <span>" + esc(i.dose) + "</span></div>").join("");
+    best.items.map((i) => "<div class=\"nx\">" + esc(i.n) + " <span>" + esc(i.dose) + "</span>" + (taken.has(i.n + "|" + best.t) ? " ✓ tomado" : best.x <= 60 ? btn(i.n, best.t) : "") + "</div>").join("");
   $("meds").innerHTML = (d.meds || []).map((m) =>
     "<div class=\"card med " + (m.enabled ? "" : "off") + "\"><div class=\"ic\">" + (m.liquid ? "💧" : "💊") + "</div><div><b>" + esc(m.name) +
     "</b><div class=\"mut\">" + esc(m.dose) + " · " + (m.liquid ? "líquido" : "cápsula") + "</div><div class=\"times\">" +
-    (m.times || []).slice().sort().map((t) => { const k = taken.has(m.name + "|" + t); return "<i class=\"" + (k ? "ok" : "") + "\">" + (k ? "✓ " : "") + t + "</i>"; }).join("") + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
+    (m.times || []).slice().sort().map((t) => { const k = taken.has(m.name + "|" + t); return "<i class=\"" + (k ? "ok" : "") + "\" data-m=\"" + esc(m.name) + "\" data-t=\"" + t + "\">" + (k ? "✓ " : "") + t + "</i>"; }).join("") + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
   $("hist").innerHTML = (d.events || []).map((e) => {
     const w = new Date(e.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     return "<li>" + (e.type === "taken" ? "✅" : "⏰") + " <b>" + esc(e.med) + "</b> <span class=\"mut\">" + (e.type === "taken" ? "tomado" : "hora de tomar") + " · " + w + "</span></li>";
@@ -144,6 +197,65 @@ async function ativar() {
 }
 function ok() { $("btnPush").textContent = "✓ Avisos ativados"; }
 
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-t]");
+  if (!el || el.classList.contains("ok")) return;
+  const n = el.dataset.m, t = el.dataset.t;
+  if (!confirm("Marcar " + n + " das " + t + " como tomado?")) return;
+  try {
+    const r = await fetch("/api/take", { method: "POST", body: JSON.stringify({ code: C, med: n, time: t, day: dayKey() }) });
+    msg(r.ok ? "Marcado como tomado ✓" : "Não foi possível marcar.");
+  } catch (err) { msg("Sem conexão."); }
+  load();
+});
+const MT = { pa: { n: "Pressão arterial", i: "🩺" }, gl: { n: "Glicemia", i: "🩸" }, bpm: { n: "Batimentos", i: "❤️" }, spo2: { n: "Oxigênio no sangue", i: "🌬️" } };
+let mFilter = "", mType = "pa", mData = [];
+const mVal = (m) => m.type === "pa" ? `${+m.v1}/${+m.v2} mmHg` : m.type === "gl" ? `${+m.v1} mg/dL` : m.type === "bpm" ? `${+m.v1} bpm` : `${+m.v1} %`;
+function renderM() {
+  const list = mData.filter((m) => !mFilter || m.type === mFilter).sort((a, b) => b.at - a.at);
+  $("mList").innerHTML = list.map((m) => {
+    const d = new Date(m.at);
+    const day = d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+    const t = MT[m.type] || { n: m.type, i: "" };
+    return `<div class="card meas"><div class="ic">${t.i}</div><div><div class="mut">${esc(t.n)}</div><div class="v">${esc(mVal(m))}</div></div><div class="when">${esc(day)}<br>${p2(d.getHours())}:${p2(d.getMinutes())}</div></div>`;
+  }).join("") || `<p class="mut">Nenhuma aferição registrada ainda.</p>`;
+}
+function tab(t) {
+  $("paneMeds").hidden = t !== "meds"; $("paneMeas").hidden = t !== "meas";
+  $("tabMeds").classList.toggle("on", t === "meds"); $("tabMeas").classList.toggle("on", t === "meas");
+}
+$("tabMeds").onclick = () => tab("meds");
+$("tabMeas").onclick = () => tab("meas");
+function setType(k) {
+  mType = k;
+  document.querySelectorAll("#mType button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  $("w2").hidden = k !== "pa";
+  $("l1").textContent = { pa: "Sistólica (mmHg)", gl: "Glicemia (mg/dL)", bpm: "Batimentos (bpm)", spo2: "Saturação (%)" }[k];
+}
+$("mType").onclick = (e) => { const b = e.target.closest("button[data-k]"); if (b) setType(b.dataset.k); };
+$("mFilter").onclick = (e) => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  mFilter = b.dataset.f;
+  document.querySelectorAll("#mFilter button").forEach((x) => x.classList.toggle("on", x === b));
+  renderM();
+};
+const nowLocal = () => { const n = new Date(); return n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate()) + "T" + p2(n.getHours()) + ":" + p2(n.getMinutes()); };
+$("when").value = nowLocal();
+$("mSave").onclick = async () => {
+  const mm = (t) => ($("mMsg").textContent = t);
+  const v1 = parseFloat($("v1").value), v2 = parseFloat($("v2").value);
+  const ok = mType === "pa" ? v1 >= 40 && v1 <= 300 && v2 >= 20 && v2 <= 200
+    : mType === "gl" ? v1 >= 10 && v1 <= 800 : mType === "bpm" ? v1 >= 20 && v1 <= 250 : v1 >= 50 && v1 <= 100;
+  if (!C) return mm("Abra o link de convite para registrar.");
+  if (!ok) return mm("Confira o valor digitado.");
+  try {
+    const r = await fetch("/api/measure", { method: "POST", body: JSON.stringify({ code: C, m: { type: mType, v1, v2: mType === "pa" ? v2 : 0, at: new Date($("when").value).getTime() } }) });
+    if (!r.ok) return mm("Não foi possível registrar (o app ainda não enviou dados?).");
+    $("v1").value = ""; $("v2").value = ""; $("when").value = nowLocal();
+    mm("Aferição registrada ✓");
+    load();
+  } catch (e) { mm("Sem conexão."); }
+};
 $("btnPush").onclick = ativar;
 $("btnCopy").onclick = async () => {
   const t = $("topic").textContent;

@@ -35,14 +35,17 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp" android:orientation="horizontal">
+                android:layout_marginBottom="8dp" android:orientation="horizontal">
                 <Button android:id="@+id/btnHistory" style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                     android:layout_marginEnd="6dp" android:text="📋  Histórico"/>
-                <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
+                <Button android:id="@+id/btnMeasures" style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                    android:layout_marginStart="6dp" android:text="👥  Convidar"/>
+                    android:layout_marginStart="6dp" android:text="🩺  Aferições"/>
             </LinearLayout>
+            <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp"
+                android:text="👥  Convidar alguém para acompanhar"/>
             <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
             <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:gravity="center" android:padding="40dp" android:visibility="gone" android:textSize="16sp" android:textColor="@color/muted"

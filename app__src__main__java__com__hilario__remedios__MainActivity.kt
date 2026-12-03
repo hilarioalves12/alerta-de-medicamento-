@@ -47,6 +47,15 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) doImport(uri)
     }
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            val app = applicationContext
+            Thread { if (Sync.pull(app)) runOnUiThread { render() } }.start()
+            handler.postDelayed(this, 15_000)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -57,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         empty = findViewById(R.id.empty); cardWarn = findViewById(R.id.cardWarn); tvWarn = findViewById(R.id.tvWarn)
         findViewById<View>(R.id.fabAdd).setOnClickListener { startActivity(Intent(this, EditActivity::class.java)) }
         findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        findViewById<View>(R.id.btnMeasures).setOnClickListener { startActivity(Intent(this, MeasuresActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
         tvPatient.setOnClickListener { profileMenu() }
         findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
@@ -73,6 +83,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render(); updateWarn()
+        handler.post(ticker)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(ticker)
     }
 
     private fun render() {
