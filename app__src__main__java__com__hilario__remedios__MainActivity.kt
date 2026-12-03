@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         findViewById<View>(R.id.btnMeasures).setOnClickListener { startActivity(Intent(this, MeasuresActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
-        findViewById<View>(R.id.cardProfile).setOnClickListener { profileMenu() }
+        tvPatient.setOnClickListener { profileMenu() }
         findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
         cardWarn.setOnClickListener { fixPermission() }
         tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
@@ -96,7 +96,6 @@ class MainActivity : AppCompatActivity() {
         val curId = Profiles.currentId(this)
         val pname = Profiles.name(this, curId)
         tvPatient.text = pname
-        findViewById<TextView>(R.id.tvAvatar).text = pname.trim().take(1).uppercase()
         val all = Store.load(this).filter { it.profileId == curId }
         val meds = all.filter { !it.archived }
         val arch = all.filter { it.archived }
