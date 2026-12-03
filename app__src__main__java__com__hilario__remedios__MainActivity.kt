@@ -110,7 +110,8 @@ class MainActivity : AppCompatActivity() {
             v.findViewById<TextView>(R.id.tvName).text = m.name
             v.findViewById<TextView>(R.id.tvDose).text = m.doseText() + "\n" + m.scheduleText()
             val group = v.findViewById<ChipGroup>(R.id.chips)
-            for (t in (if (m.activeToday()) m.times.sorted() else emptyList())) {
+            val shown: List<String> = if (m.activeToday()) m.times.sorted() else emptyList<String>()
+            for (t in shown) {
                 val chip = layoutInflater.inflate(R.layout.item_chip, group, false) as Chip
                 chip.text = t
                 chip.isChecked = "${m.id}|$t" in taken

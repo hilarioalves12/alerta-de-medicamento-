@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -146,7 +145,7 @@ class MeasuresActivity : AppCompatActivity() {
         val dlg = MaterialAlertDialogBuilder(this).setTitle("Registrar aferição").setView(v)
             .setPositiveButton("Salvar", null).setNegativeButton("Cancelar", null).create()
         dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             val a = et1.text.toString().replace(',', '.').toDoubleOrNull()
             val b = et2.text.toString().replace(',', '.').toDoubleOrNull()
             val ok = when (type) {
