@@ -6,7 +6,9 @@
         <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
         <TextView android:id="@+id/tvTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:paddingBottom="16dp" android:text="Novo remédio" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+            android:paddingBottom="2dp" android:text="Novo remédio" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/tvWho" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingBottom="16dp" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/primary"/>
         <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nome do remédio">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/etName"
@@ -31,6 +33,32 @@
         <LinearLayout android:id="@+id/times" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
         <Button android:id="@+id/btnAddTime" style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ Adicionar horário"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+            android:layout_marginBottom="4dp" android:text="Dias da semana" android:textStyle="bold" android:textColor="@color/ink"/>
+        <com.google.android.material.chip.ChipGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.chip.Chip android:id="@+id/d0" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dom" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d1" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Seg" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d2" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ter" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d3" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Qua" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d4" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Qui" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d5" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sex" android:checkable="true" android:checked="true"/>
+            <com.google.android.material.chip.Chip android:id="@+id/d6" style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sáb" android:checkable="true" android:checked="true"/>
+        </com.google.android.material.chip.ChipGroup>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:layout_marginBottom="8dp" android:text="Término do tratamento" android:textStyle="bold" android:textColor="@color/ink"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <Button android:id="@+id/btnEnd" style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+            <Button android:id="@+id/btnEndClear" style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Limpar" android:visibility="gone"/>
+        </LinearLayout>
         <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
             android:hint="Avisar alguém (telefone ou e-mail)" app:helperText="Na hora do remédio, essa pessoa recebe uma mensagem.">

@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         findViewById<View>(R.id.btnMeasures).setOnClickListener { startActivity(Intent(this, MeasuresActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
-        tvPatient.setOnClickListener { profileMenu() }
+        findViewById<View>(R.id.cardProfile).setOnClickListener { profileMenu() }
         findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
         cardWarn.setOnClickListener { fixPermission() }
         tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        archiveEnded()
         render(); updateWarn()
         handler.post(ticker)
     }
@@ -93,7 +94,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         val curId = Profiles.currentId(this)
-        tvPatient.text = "👤  " + Profiles.name(this, curId) + "  ▾"
+        val pname = Profiles.name(this, curId)
+        tvPatient.text = pname
+        findViewById<TextView>(R.id.tvAvatar).text = pname.trim().take(1).uppercase()
         val all = Store.load(this).filter { it.profileId == curId }
         val meds = all.filter { !it.archived }
         val arch = all.filter { it.archived }
@@ -105,15 +108,16 @@ class MainActivity : AppCompatActivity() {
             val v = layoutInflater.inflate(R.layout.item_med, list, false)
             v.findViewById<ImageView>(R.id.ivIcon).setImageResource(if (m.liquid) R.drawable.ic_drop else R.drawable.ic_capsule)
             v.findViewById<TextView>(R.id.tvName).text = m.name
-            v.findViewById<TextView>(R.id.tvDose).text = m.doseText()
+            v.findViewById<TextView>(R.id.tvDose).text = m.doseText() + "\n" + m.scheduleText()
             val group = v.findViewById<ChipGroup>(R.id.chips)
-            for (t in m.times.sorted()) {
+            for (t in (if (m.activeToday()) m.times.sorted() else emptyList())) {
                 val chip = layoutInflater.inflate(R.layout.item_chip, group, false) as Chip
                 chip.text = t
                 chip.isChecked = "${m.id}|$t" in taken
                 chip.setOnCheckedChangeListener { _, on -> toggleDose(m, t, on) }
                 group.addView(chip)
             }
+            if (!m.activeToday()) v.findViewById<TextView>(R.id.tvTimes).apply { text = "Hoje não é dia deste remédio"; visibility = View.VISIBLE }
             v.alpha = if (m.enabled) 1f else 0.55f
             val sw = v.findViewById<MaterialSwitch>(R.id.sw)
             sw.isChecked = m.enabled
@@ -164,7 +168,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateProgress() {
-        val meds = Store.load(this).filter { !it.archived && it.enabled && it.profileId == Profiles.currentId(this) }
+        val meds = Store.load(this).filter { !it.archived && it.enabled && it.activeToday() && it.profileId == Profiles.currentId(this) }
         val taken = DoseLog.todayKeys(this)
         var total = 0
         var done = 0
@@ -301,6 +305,7 @@ class MainActivity : AppCompatActivity() {
         val items = ps.map { (if (it.id == cur) "✓  " else "      ") + it.name }.toMutableList()
         items.add("➕  Novo perfil")
         items.add("✏️  Renomear este perfil")
+        items.add("⏱  Alerta de dose esquecida: " + graceLabel())
         if (ps.size > 1) items.add("🗑  Excluir este perfil")
         MaterialAlertDialogBuilder(this).setTitle("Perfis")
             .setItems(items.toTypedArray()) { _, which ->
@@ -320,10 +325,39 @@ class MainActivity : AppCompatActivity() {
                         Sync.pushState(this)
                         render()
                     }
+                } else if (which == ps.size + 2) {
+                    graceDialog()
                 } else {
                     confirmDeleteProfile(cur)
                 }
             }.setNegativeButton("Fechar", null).show()
+    }
+
+    private fun graceLabel(): String {
+        val g = Sync.grace(this)
+        return if (g <= 0) "desativado" else if (g >= 60) (g / 60).toString() + " h" else "$g min"
+    }
+
+    private fun graceDialog() {
+        val opts = arrayOf("15 minutos", "30 minutos", "1 hora", "Desativar")
+        val vals = intArrayOf(15, 30, 60, 0)
+        MaterialAlertDialogBuilder(this).setTitle("Avisar o acompanhante se a dose não for registrada")
+            .setItems(opts) { _, which ->
+                Sync.setGrace(this, vals[which])
+                Sync.pushState(this)
+                Toast.makeText(this, "Alerta: " + opts[which], Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun archiveEnded() {
+        val today = DoseLog.dayKey(System.currentTimeMillis())
+        val all = Store.load(this)
+        val ended = all.filter { !it.archived && it.endDate.isNotEmpty() && it.endDate < today }
+        if (ended.isEmpty()) return
+        ended.forEach { it.archived = true; Scheduler.cancelAll(this, it.id) }
+        Store.save(this, all)
+        Sync.pushState(this)
+        Toast.makeText(this, "Tratamento encerrado e arquivado: " + ended.joinToString { it.name }, Toast.LENGTH_LONG).show()
     }
 
     private fun confirmDeleteProfile(id: Long) {

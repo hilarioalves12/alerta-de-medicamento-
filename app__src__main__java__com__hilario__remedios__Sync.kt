@@ -12,6 +12,16 @@ import kotlin.concurrent.thread
 object Sync {
     private fun p(c: Context) = c.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
+    // minutos de tolerância antes de avisar o acompanhante que a dose não foi registrada (0 = desligado)
+    fun grace(c: Context): Int = p(c).getInt("grace", 30)
+    fun setGrace(c: Context, m: Int) = p(c).edit().putInt("grace", m).apply()
+
+    private fun daysArr(d: Int): JSONArray {
+        val a = JSONArray()
+        for (i in 0..6) if (((d shr i) and 1) == 1) a.put(i)
+        return a
+    }
+
     fun baseUrl(c: Context): String = p(c).getString("url", "") ?: ""
 
     // Aceita endereço com http, com barra no fim ou até um link de convite colado; guarda só https://site
@@ -79,7 +89,8 @@ object Sync {
                 for (m in all.filter { !it.archived && it.profileId == pr.id }) {
                     meds.put(JSONObject()
                         .put("name", m.name).put("dose", m.doseShort()).put("liquid", m.liquid)
-                        .put("times", JSONArray(m.times)).put("enabled", m.enabled))
+                        .put("times", JSONArray(m.times)).put("enabled", m.enabled)
+                        .put("days", daysArr(m.days)).put("end", m.endDate))
                     for (t in m.times) if ("${m.id}|$t" in taken) tk.put(JSONObject().put("med", m.name).put("time", t))
                 }
                 val ms = JSONArray()
@@ -89,7 +100,8 @@ object Sync {
                 val r = post(app, "/api/sync", JSONObject()
                     .put("code", code(app, pr.id)).put("secret", secret(app, pr.id))
                     .put("patient", pr.name).put("meds", meds)
-                    .put("taken", tk).put("measures", ms).put("day", DoseLog.dayKey(System.currentTimeMillis())))
+                    .put("taken", tk).put("measures", ms).put("day", DoseLog.dayKey(System.currentTimeMillis()))
+                    .put("grace", grace(app)).put("tz", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000))
                 if (r != "ok") result = r
             }
             onDone?.invoke(result)

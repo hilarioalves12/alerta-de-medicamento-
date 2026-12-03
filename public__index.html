@@ -37,8 +37,15 @@ a{color:var(--pri)}
 .pend .mini{background:var(--wi);color:var(--warn)}
 .pend .nx{margin-top:10px;font-size:16px}
 .times i[data-t]:not(.ok){cursor:pointer;outline:1.5px dashed var(--pri)}
+.who:empty{display:none}
+.prof{display:flex;align-items:center;gap:14px;background:var(--pri);color:var(--bg);border:0;padding:16px}
+.prof small{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;opacity:.8}
+.prof .av{width:52px;height:52px;border-radius:50%;background:var(--bg);color:var(--pri);display:grid;place-items:center;font-size:24px;font-weight:800;flex:none}
+.prof .pn{font-size:24px;font-weight:800;line-height:1.2}
+.prof .up{font-size:13px;opacity:.85;margin-top:2px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;max-width:90%;z-index:9;text-align:center}
 .tabs{display:flex;gap:8px;margin:0 0 18px}
-.tabs button{margin:0;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.tabs button{flex:1;margin:0;padding:12px 4px;font-size:13px;white-space:nowrap;background:var(--card);color:var(--mut);border:1px solid var(--line)}
 .tabs button.on{background:var(--pri);color:var(--bg);border-color:var(--pri)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .chips button{width:auto;margin:0;padding:8px 14px;font-size:14px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
@@ -64,28 +71,17 @@ button[hidden],.box[hidden]{display:none}
 <body>
 <main>
   <h1>Remédios</h1>
+  <div class="card prof" id="prof" hidden>
+    <div class="av" id="av">?</div>
+    <div><small>ACOMPANHANDO</small><div class="pn" id="pn"></div><div class="up" id="up"></div></div>
+  </div>
   <div class="who" id="who">Carregando…</div>
-  <div class="tabs"><button id="tabMeds" class="on">💊 Remédios</button><button id="tabMeas">🩺 Aferições</button></div>
+  <div class="tabs"><button id="tabMeds" class="on">💊 Remédios</button><button id="tabMeas">🩺 Aferições</button><button id="tabSet">⚙️ Configurações</button></div>
   <div id="paneMeds">
   <div class="box" id="empty" hidden>Abra o link de convite que veio do app de remédios para acompanhar alguém.</div>
   <div class="card pend" id="pend" hidden></div>
   <div class="card next" id="next" hidden></div>
   <div class="card" id="prog" hidden><small class="mut">HOJE</small><div class="big" id="progTxt"></div><div class="bar"><div id="barFill"></div></div><div class="mut" id="progNote"></div></div>
-  <h2>Avisos no iPhone (recomendado)</h2>
-  <div class="card" id="ntfyBox" hidden>
-    <ol>
-      <li>Instale o app gratuito <a href="https://apps.apple.com/app/id1625396347">ntfy</a>.</li>
-      <li>Abra o ntfy, toque em <b>+</b> e cole o nome abaixo (deixe o servidor padrão).</li>
-      <li>Toque em <b>Assinar</b>. Os avisos passam a chegar lá.</li>
-    </ol>
-    <div class="topic" id="topic"></div>
-    <button id="btnCopy" class="alt">Copiar nome do tópico</button>
-  </div>
-  <h2>Avisos neste aparelho (opcional)</h2>
-  <div class="box" id="install" hidden>Para receber avisos no iPhone: toque em <b>Compartilhar</b> (quadrado com seta) → <b>Adicionar à Tela de Início</b>. Depois abra o app pelo ícone novo e toque em “Ativar avisos”.</div>
-  <button id="btnPush">🔔 Ativar avisos</button>
-  <button id="btnTest" class="alt" hidden>Enviar aviso de teste</button>
-  <div class="mut" id="msg"></div>
   <h2>Remédios</h2>
   <div class="mut" style="margin:-4px 0 10px">Toque em um horário para marcar como tomado.</div>
   <div id="meds"></div>
@@ -112,7 +108,26 @@ button[hidden],.box[hidden]{display:none}
     </div>
     <div id="mList"></div>
   </div>
+  <div id="paneSet" hidden>
+    <h2 style="margin-top:0">Configurações de avisos</h2>
+  <h2>Avisos no iPhone (recomendado)</h2>
+  <div class="card" id="ntfyBox" hidden>
+    <ol>
+      <li>Instale o app gratuito <a href="https://apps.apple.com/app/id1625396347">ntfy</a>.</li>
+      <li>Abra o ntfy, toque em <b>+</b> e cole o nome abaixo (deixe o servidor padrão).</li>
+      <li>Toque em <b>Assinar</b>. Os avisos passam a chegar lá.</li>
+    </ol>
+    <div class="topic" id="topic"></div>
+    <button id="btnCopy" class="alt">Copiar nome do tópico</button>
+  </div>
+  <h2>Avisos neste aparelho (opcional)</h2>
+  <div class="box" id="install" hidden>Para receber avisos no iPhone: toque em <b>Compartilhar</b> (quadrado com seta) → <b>Adicionar à Tela de Início</b>. Depois abra o app pelo ícone novo e toque em “Ativar avisos”.</div>
+  <button id="btnPush">🔔 Ativar avisos</button>
+  <button id="btnTest" class="alt" hidden>Enviar aviso de teste</button>
+  <div class="mut" id="msg"></div>
+  </div>
 </main>
+<div class="toast" id="toast" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const C = (new URLSearchParams(location.search).get("c") || localStorage.getItem("c") || "").toLowerCase();
@@ -123,9 +138,19 @@ if (C) {
 const esc = (s) => String(s).replace(/[&<>"\x27]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\x27": "&#39;" }[m]));
 const p2 = (n) => String(n).padStart(2, "0");
 const dayKey = () => { const n = new Date(); return n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate()); };
+const DN = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const sched = (m) => {
+  const d = Array.isArray(m.days) && m.days.length < 7 ? m.days.slice().sort().map((i) => DN[i]).join(" · ") : "Todos os dias";
+  return esc(d + (m.end ? " · até " + m.end.slice(8, 10) + "/" + m.end.slice(5, 7) : ""));
+};
 const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-const msg = (t) => ($("msg").textContent = t);
+let toastT;
+const msg = (t) => {
+  $("msg").textContent = t;
+  $("toast").textContent = t; $("toast").hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { $("toast").hidden = true; }, 3500);
+};
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 function draw(d) {
@@ -133,10 +158,17 @@ function draw(d) {
   if (d.ntfy) { $("topic").textContent = d.ntfy; $("ntfyBox").hidden = false; }
   $("btnTest").hidden = false;
   mData = d.measures || []; renderM();
-  $("who").textContent = (d.patient ? "Acompanhando " + d.patient : "Acompanhando") + (up ? " · atualizado " + p2(up.getHours()) + ":" + p2(up.getMinutes()) : "");
+  const pname = d.patient || "Paciente";
+  $("pn").textContent = pname;
+  $("av").textContent = pname.trim().charAt(0).toUpperCase();
+  $("up").textContent = up ? "atualizado às " + p2(up.getHours()) + ":" + p2(up.getMinutes()) : "";
+  $("prof").hidden = false;
+  $("who").textContent = "";
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  const dow = now.getDay(), dkey = dayKey();
+  const act = (m) => m.enabled && (!m.days || m.days.includes(dow)) && (!m.end || dkey <= m.end);
   let best = null;
-  (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => {
+  (d.meds || []).filter(act).forEach((m) => (m.times || []).forEach((t) => {
     const [h, mi] = t.split(":").map(Number); let x = h * 60 + mi - mins; if (x < 0) x += 1440;
     if (!best || x < best.x) best = { x, t, items: [{ n: m.name, dose: m.dose }] };
     else if (x === best.x) best.items.push({ n: m.name, dose: m.dose });
@@ -144,14 +176,14 @@ function draw(d) {
   const day = now.getFullYear() + "-" + p2(now.getMonth() + 1) + "-" + p2(now.getDate());
   const taken = new Set((d.takenDay === day ? (d.taken || []) : []).map((t) => t.med + "|" + t.time));
   let total = 0, done = 0;
-  (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => { total++; if (taken.has(m.name + "|" + t)) done++; }));
+  (d.meds || []).filter(act).forEach((m) => (m.times || []).forEach((t) => { total++; if (taken.has(m.name + "|" + t)) done++; }));
   $("prog").hidden = false;
   $("barFill").style.width = (total ? Math.round(done * 100 / total) : 0) + "%";
   $("progTxt").textContent = total ? done + " de " + total + " doses" : "Sem doses hoje";
   $("progNote").textContent = !total ? "Nenhum lembrete ativo." : done === total ? "🎉 Tudo em dia hoje!" : "Faltam " + (total - done) + " para hoje.";
   const btn = (n, t) => " <button class=\"mini\" data-m=\"" + esc(n) + "\" data-t=\"" + t + "\">✓ Tomou</button>";
   const pend = [];
-  (d.meds || []).filter((m) => m.enabled).forEach((m) => (m.times || []).forEach((t) => {
+  (d.meds || []).filter(act).forEach((m) => (m.times || []).forEach((t) => {
     const [h, mi] = t.split(":").map(Number), diff = mins - (h * 60 + mi);
     if (diff >= 0 && diff <= 180 && !taken.has(m.name + "|" + t)) pend.push({ n: m.name, dose: m.dose, t });
   }));
@@ -161,12 +193,12 @@ function draw(d) {
   if (best) $("next").innerHTML = "<small>" + (best.items.length > 1 ? "Próximos remédios" : "Próximo remédio") + "</small><b>" + best.t + "</b>" +
     best.items.map((i) => "<div class=\"nx\">" + esc(i.n) + " <span>" + esc(i.dose) + "</span>" + (taken.has(i.n + "|" + best.t) ? " ✓ tomado" : best.x <= 60 ? btn(i.n, best.t) : "") + "</div>").join("");
   $("meds").innerHTML = (d.meds || []).map((m) =>
-    "<div class=\"card med " + (m.enabled ? "" : "off") + "\"><div class=\"ic\">" + (m.liquid ? "💧" : "💊") + "</div><div><b>" + esc(m.name) +
-    "</b><div class=\"mut\">" + esc(m.dose) + " · " + (m.liquid ? "líquido" : "cápsula") + "</div><div class=\"times\">" +
-    (m.times || []).slice().sort().map((t) => { const k = taken.has(m.name + "|" + t); return "<i class=\"" + (k ? "ok" : "") + "\" data-m=\"" + esc(m.name) + "\" data-t=\"" + t + "\">" + (k ? "✓ " : "") + t + "</i>"; }).join("") + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
+    "<div class=\"card med " + (act(m) ? "" : "off") + "\"><div class=\"ic\">" + (m.liquid ? "💧" : "💊") + "</div><div><b>" + esc(m.name) +
+    "</b><div class=\"mut\">" + esc(m.dose) + " · " + (m.liquid ? "líquido" : "cápsula") + "</div><div class=\"mut\">" + sched(m) + "</div><div class=\"times\">" +
+    (!act(m) ? "<span class=\"mut\">Hoje não é dia deste remédio</span>" : (m.times || []).slice().sort().map((t) => { const k = taken.has(m.name + "|" + t); return "<i class=\"" + (k ? "ok" : "") + "\" data-m=\"" + esc(m.name) + "\" data-t=\"" + t + "\">" + (k ? "✓ " : "") + t + "</i>"; }).join("")) + "</div></div></div>").join("") || "<p class=\"mut\">Nenhum remédio cadastrado ainda.</p>";
   $("hist").innerHTML = (d.events || []).map((e) => {
     const w = new Date(e.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    return "<li>" + (e.type === "taken" ? "✅" : "⏰") + " <b>" + esc(e.med) + "</b> <span class=\"mut\">" + (e.type === "taken" ? "tomado" : "hora de tomar") + " · " + w + "</span></li>";
+    return "<li>" + (e.type === "taken" ? "✅" : e.type === "missed" ? "⚠️" : "⏰") + " <b>" + esc(e.med) + "</b> <span class=\"mut\">" + (e.type === "taken" ? "tomado" : e.type === "missed" ? "não registrado" : "hora de tomar") + " · " + w + "</span></li>";
   }).join("") || "<li class=\"mut\">Sem registros ainda.</li>";
 }
 
@@ -221,11 +253,14 @@ function renderM() {
   }).join("") || `<p class="mut">Nenhuma aferição registrada ainda.</p>`;
 }
 function tab(t) {
-  $("paneMeds").hidden = t !== "meds"; $("paneMeas").hidden = t !== "meas";
-  $("tabMeds").classList.toggle("on", t === "meds"); $("tabMeas").classList.toggle("on", t === "meas");
+  const names = { meds: "paneMeds", meas: "paneMeas", set: "paneSet" }, btns = { meds: "tabMeds", meas: "tabMeas", set: "tabSet" };
+  for (const k in names) { $(names[k]).hidden = k !== t; $(btns[k]).classList.toggle("on", k === t); }
+  try { localStorage.setItem("tab", t); } catch (e) {}
 }
 $("tabMeds").onclick = () => tab("meds");
 $("tabMeas").onclick = () => tab("meas");
+$("tabSet").onclick = () => tab("set");
+{ const st = localStorage.getItem("tab"); tab(["meds", "meas", "set"].includes(st) ? st : "meds"); }
 function setType(k) {
   mType = k;
   document.querySelectorAll("#mType button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));

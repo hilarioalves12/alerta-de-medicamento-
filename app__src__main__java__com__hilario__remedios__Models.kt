@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -16,11 +17,29 @@ data class Med(
     var contact: String,
     var enabled: Boolean = true,
     var archived: Boolean = false,
-    var profileId: Long = 1L
+    var profileId: Long = 1L,
+    var days: Int = 127,
+    var endDate: String = ""
 ) {
     private fun amt() = if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
     fun doseShort() = amt() + if (liquid) " ml" else " mg"
     fun doseText() = doseShort() + if (liquid) " · líquido" else " · cápsula"
+
+    // days: bits 0..6 = dom..sáb. endDate: "yyyy-MM-dd" ou vazio (contínuo)
+    fun activeOn(dayKey: String, dow: Int): Boolean =
+        ((days shr dow) and 1) == 1 && (endDate.isEmpty() || dayKey <= endDate)
+
+    fun activeToday(): Boolean {
+        val c = Calendar.getInstance()
+        return activeOn(DoseLog.dayKey(c.timeInMillis), c.get(Calendar.DAY_OF_WEEK) - 1)
+    }
+
+    fun scheduleText(): String {
+        val names = listOf("Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb")
+        val base = if ((days and 127) == 127) "Todos os dias"
+            else names.filterIndexed { i, _ -> ((days shr i) and 1) == 1 }.joinToString(" · ")
+        return if (endDate.length == 10) base + " · até " + endDate.substring(8, 10) + "/" + endDate.substring(5, 7) else base
+    }
 }
 
 object Store {
@@ -36,7 +55,8 @@ object Store {
             for (j in 0 until t.length()) times.add(t.getString(j))
             out.add(Med(o.getLong("id"), o.getString("name"), o.getBoolean("liquid"),
                 o.getDouble("amount"), times, o.optString("contact", ""),
-                o.optBoolean("enabled", true), o.optBoolean("archived", false), o.optLong("profileId", 1L)))
+                o.optBoolean("enabled", true), o.optBoolean("archived", false), o.optLong("profileId", 1L),
+                o.optInt("days", 127), o.optString("end", "")))
         }
         return out
     }
@@ -46,7 +66,8 @@ object Store {
         for (m in list) arr.put(JSONObject()
             .put("id", m.id).put("name", m.name).put("liquid", m.liquid).put("amount", m.amount)
             .put("times", JSONArray(m.times)).put("contact", m.contact)
-            .put("enabled", m.enabled).put("archived", m.archived).put("profileId", m.profileId))
+            .put("enabled", m.enabled).put("archived", m.archived).put("profileId", m.profileId)
+            .put("days", m.days).put("end", m.endDate))
         prefs(c).edit().putString("meds", arr.toString()).apply()
     }
 

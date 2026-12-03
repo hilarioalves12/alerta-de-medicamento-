@@ -1,48 +1,15 @@
-import { getStore } from "@netlify/blobs";
-import webpush from "web-push";
-import { randomUUID } from "node:crypto";
+import { store, vapid, newTopic, notify } from "./lib/shared.mjs";
 
-const store = getStore("remedios");
 const json = (o, s = 200) =>
   new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const okCode = (c) => typeof c === "string" && /^[a-z0-9]{6,32}$/.test(c);
 
-async function vapid() {
-  let k = await store.get("vapid", { type: "json" });
-  if (!k) { k = webpush.generateVAPIDKeys(); await store.setJSON("vapid", k); }
-  webpush.setVapidDetails("mailto:aviso@remedios.app", k.publicKey, k.privateKey);
-  return k.publicKey;
-}
 
 const MT = ["pa", "gl", "bpm", "spo2"];
 const okM = (m) => m && MT.includes(m.type) && Number.isFinite(+m.v1) && +m.v1 > 0 && Number.isFinite(+m.at) && +m.at > 0;
 const cleanM = (m) => ({ id: String(m.id).slice(0, 40), type: m.type, v1: +m.v1, v2: Number.isFinite(+m.v2) ? +m.v2 : 0, at: +m.at });
 
-const newTopic = () => "remedios-" + randomUUID().replace(/-/g, "");
 
-// Aviso pelo app ntfy (funciona bem no iPhone). O nome do tópico é o segredo de quem acompanha.
-async function ntfy(r, payload) {
-  if (!r.ntfy) return;
-  try {
-    await fetch("https://ntfy.sh", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topic: r.ntfy, title: payload.title, message: payload.body, priority: payload.priority || 3, tags: payload.tags || ["pill"], click: payload.url }),
-    });
-  } catch (_) {}
-}
-
-async function notify(r, key, payload) {
-  const nt = ntfy(r, payload);
-  await vapid();
-  const dead = new Set();
-  await Promise.allSettled((r.subs || []).map(async (s) => {
-    try { await webpush.sendNotification(s, JSON.stringify(payload), { TTL: 3600, urgency: "high" }); }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) dead.add(s.endpoint); }
-  }));
-  if (dead.size) { r.subs = r.subs.filter((s) => !dead.has(s.endpoint)); await store.setJSON(key, r); }
-  await nt;
-}
 
 export default async (req) => {
   const url = new URL(req.url);
@@ -135,6 +102,8 @@ export default async (req) => {
 
       if (path === "sync") {
         r.patient = String(body.patient || "").slice(0, 60);
+        r.grace = Number.isFinite(+body.grace) ? Math.max(0, Math.min(180, +body.grace)) : 30;
+        if (Number.isFinite(+body.tz)) r.tz = +body.tz;
         r.meds = (Array.isArray(body.meds) ? body.meds : []).slice(0, 60);
         if (body.day) {
           const day = String(body.day).slice(0, 10);

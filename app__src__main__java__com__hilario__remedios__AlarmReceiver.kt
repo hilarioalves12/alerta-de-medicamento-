@@ -2,6 +2,7 @@ package com.hilario.remedios
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -42,14 +43,25 @@ class AlarmReceiver : BroadcastReceiver() {
                 Scheduler.set(c, medId, Scheduler.SNOOZE_INDEX, time, System.currentTimeMillis() + 10 * 60_000)
             }
             Scheduler.ACTION_ALARM -> fire(c, medId, index, time, nid)
+            Scheduler.ACTION_POLL -> poll(c)
         }
+    }
+
+    private fun poll(c: Context) {
+        Sync.pull(c)
+        val nm = c.getSystemService(NotificationManager::class.java)
+        val pending = try { nm.activeNotifications.any { it.notification.channelId == MedApp.CHANNEL } } catch (_: Exception) { false }
+        if (pending) Scheduler.schedulePoll(c, 30_000)
     }
 
     private fun fire(c: Context, medId: Long, index: Int, time: String, nid: Int) {
         val med = Store.load(c).find { it.id == medId } ?: return
         if (!med.enabled || med.archived) return
-        if (index < Scheduler.SNOOZE_INDEX && time.isNotEmpty())
-            Scheduler.set(c, medId, index, time, Scheduler.nextTrigger(time, System.currentTimeMillis() + 60_000))
+        if (index < Scheduler.SNOOZE_INDEX && time.isNotEmpty()) {
+            val nx = Scheduler.nextTrigger(time, System.currentTimeMillis() + 60_000, med.days, med.endDate)
+            if (nx > 0) Scheduler.set(c, medId, index, time, nx)
+        }
+        if (index < Scheduler.SNOOZE_INDEX && !med.activeToday()) return
 
         val who = Profiles.name(c, med.profileId)
         val msg = "Esta na hora de $who tomar ${med.name} (${med.doseShort()}). Horario: $time."
@@ -100,5 +112,6 @@ class AlarmReceiver : BroadcastReceiver() {
             ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             NotificationManagerCompat.from(c).notify(nid, n)
         if (index < Scheduler.SNOOZE_INDEX) Sync.event(c, "alarm", med, time)
+        if (Sync.baseUrl(c).isNotBlank()) Scheduler.schedulePoll(c, 30_000)
     }
 }

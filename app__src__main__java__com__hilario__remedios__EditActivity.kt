@@ -1,6 +1,7 @@
 package com.hilario.remedios
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -13,15 +14,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import java.util.Calendar
 import java.util.Locale
 
 class EditActivity : AppCompatActivity() {
     private var editing: Med? = null
     private var pending: Med? = null
     private val times = mutableListOf<String>()
+    private var endDate = ""
+    private lateinit var dayChips: List<Chip>
+    private lateinit var btnEnd: TextView
+    private lateinit var btnEndClear: View
     private lateinit var toggle: MaterialButtonToggleGroup
     private lateinit var tilDose: TextInputLayout
     private lateinit var etName: TextInputEditText
@@ -36,6 +43,10 @@ class EditActivity : AppCompatActivity() {
         toggle = findViewById(R.id.toggle); tilDose = findViewById(R.id.tilDose)
         etName = findViewById(R.id.etName); etDose = findViewById(R.id.etDose)
         etContact = findViewById(R.id.etContact); timesBox = findViewById(R.id.times)
+        dayChips = listOf(R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6).map { findViewById<Chip>(it) }
+        btnEnd = findViewById(R.id.btnEnd); btnEndClear = findViewById(R.id.btnEndClear)
+        btnEnd.setOnClickListener { pickEnd() }
+        btnEndClear.setOnClickListener { endDate = ""; showEnd() }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         toggle.addOnButtonCheckedListener { _, id, checked -> if (checked) setType(id == R.id.btnLiquid) }
         toggle.check(R.id.btnCapsule); setType(false)
@@ -44,12 +55,15 @@ class EditActivity : AppCompatActivity() {
 
         val id = intent.getLongExtra("id", -1)
         editing = Store.load(this).find { it.id == id }
+        findViewById<TextView>(R.id.tvWho).text = "👤  " + Profiles.name(this, editing?.profileId ?: Profiles.currentId(this))
         editing?.let { m ->
             findViewById<TextView>(R.id.tvTitle).text = "Editar remédio"
             etName.setText(m.name); etContact.setText(m.contact)
             etDose.setText(m.doseShort().substringBefore(" "))
             toggle.check(if (m.liquid) R.id.btnLiquid else R.id.btnCapsule)
             times.addAll(m.times)
+            dayChips.forEachIndexed { i, ch -> ch.isChecked = ((m.days shr i) and 1) == 1 }
+            endDate = m.endDate
             findViewById<View>(R.id.btnDelete).apply {
                 visibility = View.VISIBLE
                 setOnClickListener { confirmDelete(m) }
@@ -59,7 +73,24 @@ class EditActivity : AppCompatActivity() {
                 setOnClickListener { archive(m) }
             }
         }
+        showEnd()
         renderTimes()
+    }
+
+    private fun showEnd() {
+        btnEnd.text = if (endDate.isEmpty()) "Contínuo (sem data final)"
+            else "Até " + endDate.substring(8, 10) + "/" + endDate.substring(5, 7) + "/" + endDate.substring(0, 4)
+        btnEndClear.visibility = if (endDate.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun pickEnd() {
+        val c = Calendar.getInstance()
+        if (endDate.isNotEmpty()) c.set(endDate.substring(0, 4).toInt(), endDate.substring(5, 7).toInt() - 1, endDate.substring(8, 10).toInt())
+        else c.add(Calendar.DAY_OF_YEAR, 6)
+        DatePickerDialog(this, { _, y, mo, d ->
+            endDate = String.format(Locale.US, "%04d-%02d-%02d", y, mo + 1, d)
+            showEnd()
+        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
     }
 
     private fun setType(liquid: Boolean) {
@@ -94,9 +125,13 @@ class EditActivity : AppCompatActivity() {
         if (name.isEmpty()) { toast("Informe o nome do remédio"); return }
         if (dose == null || dose <= 0) { toast("Informe a dosagem"); return }
         if (times.isEmpty()) { toast("Adicione pelo menos um horário"); return }
+        var days = 0
+        dayChips.forEachIndexed { i, ch -> if (ch.isChecked) days = days or (1 shl i) }
+        if (days == 0) { toast("Escolha pelo menos um dia da semana"); return }
+        if (endDate.isNotEmpty() && endDate < DoseLog.dayKey(System.currentTimeMillis())) { toast("A data final já passou"); return }
         val contact = etContact.text.toString().trim()
         pending = Med(editing?.id ?: System.currentTimeMillis(), name,
-            toggle.checkedButtonId == R.id.btnLiquid, dose, times.toMutableList(), contact, editing?.enabled ?: true, false, editing?.profileId ?: Profiles.currentId(this))
+            toggle.checkedButtonId == R.id.btnLiquid, dose, times.toMutableList(), contact, editing?.enabled ?: true, false, editing?.profileId ?: Profiles.currentId(this), days, endDate)
         val needSms = contact.isNotEmpty() && !contact.contains("@") &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED
         if (needSms) smsPerm.launch(Manifest.permission.SEND_SMS) else persist()
