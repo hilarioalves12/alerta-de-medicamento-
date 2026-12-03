@@ -194,7 +194,7 @@ object DoseLog {
 data class Measure(val id: String, val profileId: Long, val type: String, val v1: Double, val v2: Double, val at: Long)
 
 object Measures {
-    val types = listOf("pa", "gl", "bpm", "spo2")
+    val types = listOf("pa", "gl", "bpm", "spo2", "temp")
     private fun prefs(c: Context) = c.getSharedPreferences("remedios", Context.MODE_PRIVATE)
 
     fun load(c: Context): MutableList<Measure> {
@@ -233,12 +233,13 @@ object Measures {
         "pa" -> num(m.v1) + "/" + num(m.v2) + " mmHg"
         "gl" -> num(m.v1) + " mg/dL"
         "bpm" -> num(m.v1) + " bpm"
+        "temp" -> num(m.v1).replace('.', ',') + " °C"
         else -> num(m.v1) + " %"
     }
     fun label(t: String): String = when (t) {
-        "pa" -> "Pressão arterial"; "gl" -> "Glicemia"; "bpm" -> "Batimentos"; else -> "Oxigênio no sangue"
+        "pa" -> "Pressão arterial"; "gl" -> "Glicemia"; "bpm" -> "Batimentos"; "temp" -> "Temperatura"; else -> "Oxigênio no sangue"
     }
     fun icon(t: String): String = when (t) {
-        "pa" -> "🩺"; "gl" -> "🩸"; "bpm" -> "❤️"; else -> "🌬️"
+        "pa" -> "🩺"; "gl" -> "🩸"; "bpm" -> "❤️"; "temp" -> "🌡️"; else -> "🌬️"
     }
 }

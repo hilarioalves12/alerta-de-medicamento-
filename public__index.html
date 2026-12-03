@@ -90,12 +90,12 @@ button[hidden],.box[hidden]{display:none}
   </div>
   <div id="paneMeas" hidden>
     <div class="chips" id="mFilter">
-      <button data-f="" class="on">Todas</button><button data-f="pa">PA</button><button data-f="gl">Glicemia</button><button data-f="bpm">Batimentos</button><button data-f="spo2">SpO₂</button>
+      <button data-f="" class="on">Todas</button><button data-f="pa">PA</button><button data-f="gl">Glicemia</button><button data-f="bpm">Batimentos</button><button data-f="spo2">SpO₂</button><button data-f="temp">Temperatura</button>
     </div>
     <div class="card form">
       <b>➕ Registrar aferição</b>
       <div class="chips" id="mType" style="margin:12px 0 0">
-        <button data-k="pa" class="on">PA</button><button data-k="gl">Glicemia</button><button data-k="bpm">Batimentos</button><button data-k="spo2">SpO₂</button>
+        <button data-k="pa" class="on">PA</button><button data-k="gl">Glicemia</button><button data-k="bpm">Batimentos</button><button data-k="spo2">SpO₂</button><button data-k="temp">Temperatura</button>
       </div>
       <div class="row2">
         <div style="flex:1"><label id="l1">Sistólica (mmHg)</label><input id="v1" type="number" inputmode="decimal" step="any"></div>
@@ -240,9 +240,9 @@ document.addEventListener("click", async (e) => {
   } catch (err) { msg("Sem conexão."); }
   load();
 });
-const MT = { pa: { n: "Pressão arterial", i: "🩺" }, gl: { n: "Glicemia", i: "🩸" }, bpm: { n: "Batimentos", i: "❤️" }, spo2: { n: "Oxigênio no sangue", i: "🌬️" } };
+const MT = { pa: { n: "Pressão arterial", i: "🩺" }, gl: { n: "Glicemia", i: "🩸" }, bpm: { n: "Batimentos", i: "❤️" }, spo2: { n: "Oxigênio no sangue", i: "🌬️" }, temp: { n: "Temperatura", i: "🌡️" } };
 let mFilter = "", mType = "pa", mData = [];
-const mVal = (m) => m.type === "pa" ? `${+m.v1}/${+m.v2} mmHg` : m.type === "gl" ? `${+m.v1} mg/dL` : m.type === "bpm" ? `${+m.v1} bpm` : `${+m.v1} %`;
+const mVal = (m) => m.type === "pa" ? `${+m.v1}/${+m.v2} mmHg` : m.type === "gl" ? `${+m.v1} mg/dL` : m.type === "bpm" ? `${+m.v1} bpm` : m.type === "temp" ? `${String(+m.v1).replace(".", ",")} °C` : `${+m.v1} %`;
 function renderM() {
   const list = mData.filter((m) => !mFilter || m.type === mFilter).sort((a, b) => b.at - a.at);
   $("mList").innerHTML = list.map((m) => {
@@ -265,7 +265,7 @@ function setType(k) {
   mType = k;
   document.querySelectorAll("#mType button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
   $("w2").hidden = k !== "pa";
-  $("l1").textContent = { pa: "Sistólica (mmHg)", gl: "Glicemia (mg/dL)", bpm: "Batimentos (bpm)", spo2: "Saturação (%)" }[k];
+  $("l1").textContent = { pa: "Sistólica (mmHg)", gl: "Glicemia (mg/dL)", bpm: "Batimentos (bpm)", spo2: "Saturação (%)", temp: "Temperatura (°C)" }[k];
 }
 $("mType").onclick = (e) => { const b = e.target.closest("button[data-k]"); if (b) setType(b.dataset.k); };
 $("mFilter").onclick = (e) => {
@@ -280,7 +280,7 @@ $("mSave").onclick = async () => {
   const mm = (t) => ($("mMsg").textContent = t);
   const v1 = parseFloat($("v1").value), v2 = parseFloat($("v2").value);
   const ok = mType === "pa" ? v1 >= 40 && v1 <= 300 && v2 >= 20 && v2 <= 200
-    : mType === "gl" ? v1 >= 10 && v1 <= 800 : mType === "bpm" ? v1 >= 20 && v1 <= 250 : v1 >= 50 && v1 <= 100;
+    : mType === "gl" ? v1 >= 10 && v1 <= 800 : mType === "bpm" ? v1 >= 20 && v1 <= 250 : mType === "temp" ? v1 >= 30 && v1 <= 45 : v1 >= 50 && v1 <= 100;
   if (!C) return mm("Abra o link de convite para registrar.");
   if (!ok) return mm("Confira o valor digitado.");
   try {

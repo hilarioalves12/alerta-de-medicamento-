@@ -43,6 +43,7 @@ class MeasuresActivity : AppCompatActivity() {
                 R.id.fGl -> "gl"
                 R.id.fBpm -> "bpm"
                 R.id.fSpo2 -> "spo2"
+                R.id.fTemp -> "temp"
                 else -> ""
             }
             render()
@@ -109,12 +110,14 @@ class MeasuresActivity : AppCompatActivity() {
                 "pa" -> "Sistólica (máxima)"
                 "gl" -> "Glicemia"
                 "bpm" -> "Batimentos"
+                "temp" -> "Temperatura corporal"
                 else -> "Saturação de oxigênio"
             }
             til1.suffixText = when (t) {
                 "pa" -> "mmHg"
                 "gl" -> "mg/dL"
                 "bpm" -> "bpm"
+                "temp" -> "°C"
                 else -> "%"
             }
         }
@@ -125,6 +128,7 @@ class MeasuresActivity : AppCompatActivity() {
                 R.id.tGl -> "gl"
                 R.id.tBpm -> "bpm"
                 R.id.tSpo2 -> "spo2"
+                R.id.tTemp -> "temp"
                 else -> "pa"
             })
         }
@@ -152,6 +156,7 @@ class MeasuresActivity : AppCompatActivity() {
                 "pa" -> a != null && b != null && a in 40.0..300.0 && b in 20.0..200.0
                 "gl" -> a != null && a in 10.0..800.0
                 "bpm" -> a != null && a in 20.0..250.0
+                "temp" -> a != null && a in 30.0..45.0
                 else -> a != null && a in 50.0..100.0
             }
             if (!ok || a == null) {

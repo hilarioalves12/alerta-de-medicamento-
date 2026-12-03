@@ -23,6 +23,8 @@
                     android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Batimentos" android:checkable="true"/>
                 <com.google.android.material.chip.Chip android:id="@+id/fSpo2" style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SpO₂" android:checkable="true"/>
+                <com.google.android.material.chip.Chip android:id="@+id/fTemp" style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Temperatura" android:checkable="true"/>
             </com.google.android.material.chip.ChipGroup>
             <LinearLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
             <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"

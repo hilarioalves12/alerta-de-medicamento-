@@ -5,7 +5,7 @@ const json = (o, s = 200) =>
 const okCode = (c) => typeof c === "string" && /^[a-z0-9]{6,32}$/.test(c);
 
 
-const MT = ["pa", "gl", "bpm", "spo2"];
+const MT = ["pa", "gl", "bpm", "spo2", "temp"];
 const okM = (m) => m && MT.includes(m.type) && Number.isFinite(+m.v1) && +m.v1 > 0 && Number.isFinite(+m.at) && +m.at > 0;
 const cleanM = (m) => ({ id: String(m.id).slice(0, 40), type: m.type, v1: +m.v1, v2: Number.isFinite(+m.v2) ? +m.v2 : 0, at: +m.at });
 
