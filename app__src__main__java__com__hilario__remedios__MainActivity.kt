@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -29,6 +30,9 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
+    private lateinit var groups: LinearLayout
+    private lateinit var tvAll: TextView
+    private var allOpen = false
     private lateinit var listArchived: LinearLayout
     private lateinit var tvPatient: TextView
     private lateinit var tvProgress: TextView
@@ -60,6 +64,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         list = findViewById(R.id.list); listArchived = findViewById(R.id.listArchived)
+        groups = findViewById(R.id.groups); tvAll = findViewById(R.id.tvAll)
+        tvAll.setOnClickListener { allOpen = !allOpen; render() }
         tvPatient = findViewById(R.id.tvPatient); tvProgress = findViewById(R.id.tvProgress)
         tvProgressNote = findViewById(R.id.tvProgressNote); tvArchived = findViewById(R.id.tvArchived)
         progress = findViewById(R.id.progress)
@@ -104,23 +110,74 @@ class MainActivity : AppCompatActivity() {
         val arch = all.filter { it.archived }
         val taken = DoseLog.todayKeys(this)
 
+        groups.removeAllViews()
         list.removeAllViews()
         empty.visibility = if (meds.isEmpty()) View.VISIBLE else View.GONE
+
+        // ---- hoje: agrupado por período (manhã/tarde/noite) e por horário ----
+        val entries = meds.filter { it.enabled && it.activeToday() }.flatMap { m -> m.times.map { t -> Pair(m, t) } }
+        val byTime = entries.groupBy { it.second }.toSortedMap(compareBy<String> { sortKey(it) })
+        val periodNames = listOf("🌅  Manhã", "☀️  Tarde", "🌙  Noite")
+        if (entries.isEmpty() && meds.isNotEmpty()) {
+            val t = layoutInflater.inflate(R.layout.item_period, groups, false) as TextView
+            t.text = "Nenhuma dose prevista para hoje."
+            groups.addView(t)
+        }
+        for (p in 0..2) {
+            val times = byTime.keys.filter { periodOf(it) == p }
+            if (times.isEmpty()) continue
+            val inP = times.flatMap { byTime[it] ?: emptyList() }
+            val doneP = inP.count { "${it.first.id}|${it.second}" in taken }
+            val title = layoutInflater.inflate(R.layout.item_period, groups, false) as TextView
+            title.text = periodNames[p] + "  ·  " + doneP + "/" + inP.size
+            groups.addView(title)
+            for (t in times) {
+                val group = byTime[t] ?: continue
+                val card = layoutInflater.inflate(R.layout.item_timecard, groups, false)
+                val allDone = group.all { "${it.first.id}|$t" in taken }
+                card.findViewById<TextView>(R.id.tvTime).text = t
+                card.findViewById<TextView>(R.id.tvCount).text =
+                    if (allDone) "✅ tudo tomado" else group.size.toString() + (if (group.size == 1) " remédio" else " remédios")
+                card.alpha = if (allDone) 0.75f else 1f
+                val btnAll = card.findViewById<View>(R.id.btnAll)
+                btnAll.visibility = if (allDone || group.size < 2) View.GONE else View.VISIBLE
+                btnAll.setOnClickListener {
+                    for ((m, tt) in group) if ("${m.id}|$tt" !in taken) toggleDose(m, tt, true)
+                    render()
+                }
+                val rows = card.findViewById<LinearLayout>(R.id.rows)
+                for ((m, tt) in group) {
+                    val row = layoutInflater.inflate(R.layout.item_dose, rows, false)
+                    row.findViewById<TextView>(R.id.tvIcon).text = if (m.liquid) "💧" else "💊"
+                    row.findViewById<TextView>(R.id.tvName).text = m.name
+                    row.findViewById<TextView>(R.id.tvDose).text = m.doseText()
+                    val cb = row.findViewById<MaterialCheckBox>(R.id.cb)
+                    cb.isChecked = "${m.id}|$tt" in taken
+                    cb.setOnCheckedChangeListener { _, on ->
+                        toggleDose(m, tt, on)
+                        groups.post { render() }
+                    }
+                    row.setOnClickListener { startActivity(Intent(this, EditActivity::class.java).putExtra("id", m.id)) }
+                    rows.addView(row)
+                }
+                groups.addView(card)
+            }
+        }
+
+        // ---- todos os remédios (cadastro): liga/desliga, editar ----
+        tvAll.visibility = if (meds.isEmpty()) View.GONE else View.VISIBLE
+        tvAll.text = "💊  Todos os remédios (" + meds.size + ")  " + (if (allOpen) "▴" else "▾")
+        list.visibility = if (allOpen && meds.isNotEmpty()) View.VISIBLE else View.GONE
         for (m in meds) {
             val v = layoutInflater.inflate(R.layout.item_med, list, false)
             v.findViewById<ImageView>(R.id.ivIcon).setImageResource(if (m.liquid) R.drawable.ic_drop else R.drawable.ic_capsule)
             v.findViewById<TextView>(R.id.tvName).text = m.name
             v.findViewById<TextView>(R.id.tvDose).text = m.doseText() + "\n" + m.scheduleText()
-            val group = v.findViewById<ChipGroup>(R.id.chips)
-            val shown: List<String> = if (m.activeToday()) m.times.sorted() else emptyList<String>()
-            for (t in shown) {
-                val chip = layoutInflater.inflate(R.layout.item_chip, group, false) as Chip
-                chip.text = t
-                chip.isChecked = "${m.id}|$t" in taken
-                chip.setOnCheckedChangeListener { _, on -> toggleDose(m, t, on) }
-                group.addView(chip)
+            v.findViewById<View>(R.id.chips).visibility = View.GONE
+            v.findViewById<TextView>(R.id.tvTimes).apply {
+                text = (if (m.activeToday()) "" else "Hoje não é dia deste remédio\n") + "Horários: " + m.times.sorted().joinToString(" · ")
+                visibility = View.VISIBLE
             }
-            if (!m.activeToday()) v.findViewById<TextView>(R.id.tvTimes).apply { text = "Hoje não é dia deste remédio"; visibility = View.VISIBLE }
             v.alpha = if (m.enabled) 1f else 0.55f
             val sw = v.findViewById<MaterialSwitch>(R.id.sw)
             sw.isChecked = m.enabled
@@ -130,7 +187,7 @@ class MainActivity : AppCompatActivity() {
                 Store.save(this, cur)
                 Sync.pushState(this)
                 v.alpha = if (on) 1f else 0.55f
-                updateProgress()
+                groups.post { render() }
             }
             v.setOnClickListener { startActivity(Intent(this, EditActivity::class.java).putExtra("id", m.id)) }
             list.addView(v)
@@ -153,6 +210,17 @@ class MainActivity : AppCompatActivity() {
             listArchived.addView(v)
         }
         updateProgress()
+    }
+
+    private fun periodOf(t: String): Int {
+        val h = t.substring(0, 2).toInt()
+        return if (h in 5..11) 0 else if (h in 12..17) 1 else 2
+    }
+
+    // madrugada (00h-04h59) vem depois das 23h dentro da noite
+    private fun sortKey(t: String): Int {
+        val h = t.substring(0, 2).toInt()
+        return (if (h < 5) h + 24 else h) * 60 + t.substring(3, 5).toInt()
     }
 
     private fun toggleDose(m: Med, time: String, on: Boolean) {
