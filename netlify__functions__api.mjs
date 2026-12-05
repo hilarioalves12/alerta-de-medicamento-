@@ -33,7 +33,7 @@ export default async (req) => {
       const r = await store.get("room:" + c, { type: "json" });
       if (!r) return json({ error: "not_found" }, 404);
       if (!r.ntfy) { r.ntfy = newTopic(); await store.setJSON("room:" + c, r); }
-      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "", remote: r.remote || [], measures: r.measures || [], mremote: r.mremote || [], ntfy: r.ntfy });
+      return json({ patient: r.patient, meds: r.meds, events: r.events, updated: r.updated, taken: r.taken || [], takenDay: r.takenDay || "", remote: r.remote || [], measures: r.measures || [], mremote: r.mremote || [], hist: r.hist || [], ntfy: r.ntfy });
     }
 
     if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -113,6 +113,14 @@ export default async (req) => {
           r.taken = [...local, ...remote.filter((x) => !local.some((t) => t.med === x.med && t.time === x.time))];
           r.remote = remote;
           r.takenDay = day;
+        }
+        if (Array.isArray(body.hist)) {
+          r.hist = body.hist.slice(0, 120).map((h) => ({
+            d: String(h.d || "").slice(0, 10),
+            i: (Array.isArray(h.i) ? h.i : []).slice(0, 40).map((x) => ({
+              n: String(x.n || "").slice(0, 80), dz: String(x.dz || "").slice(0, 30), t: String(x.t || "").slice(0, 5), a: Number(x.a) || 0,
+            })),
+          }));
         }
         if (Array.isArray(body.measures)) {
           const local = body.measures.filter((m) => okM(m) && m.id).slice(0, 300).map(cleanM);

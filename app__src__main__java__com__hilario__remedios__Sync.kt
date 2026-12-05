@@ -80,6 +80,7 @@ object Sync {
     fun pushState(c: Context, onDone: ((String) -> Unit)? = null) {
         val app = c.applicationContext
         thread {
+            DayHistory.finalize(app)
             val taken = DoseLog.todayKeys(app)
             val all = Store.load(app)
             var result = "ok"
@@ -97,10 +98,20 @@ object Sync {
                 for (m in Measures.forProfile(app, pr.id).take(300)) {
                     ms.put(JSONObject().put("id", m.id).put("type", m.type).put("v1", m.v1).put("v2", m.v2).put("at", m.at))
                 }
+                val dd = DayData(app, pr.id)
+                val hist = JSONArray()
+                for (i in 0 until 90) {
+                    val day = DoseLog.dayKey(System.currentTimeMillis() - i * 86_400_000L)
+                    val list = dd.doses(day)
+                    if (list.isEmpty()) continue
+                    val items = JSONArray()
+                    for (x in list) items.put(JSONObject().put("n", x.med).put("dz", x.dose).put("t", x.time).put("a", x.at))
+                    hist.put(JSONObject().put("d", day).put("i", items))
+                }
                 val r = post(app, "/api/sync", JSONObject()
                     .put("code", code(app, pr.id)).put("secret", secret(app, pr.id))
                     .put("patient", pr.name).put("meds", meds)
-                    .put("taken", tk).put("measures", ms).put("day", DoseLog.dayKey(System.currentTimeMillis()))
+                    .put("taken", tk).put("measures", ms).put("hist", hist).put("day", DoseLog.dayKey(System.currentTimeMillis()))
                     .put("grace", grace(app)).put("tz", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000))
                 if (r != "ok") result = r
             }

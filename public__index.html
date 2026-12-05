@@ -44,8 +44,8 @@ a{color:var(--pri)}
 .prof .pn{font-size:24px;font-weight:800;line-height:1.2}
 .prof .up{font-size:13px;opacity:.85;margin-top:2px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;max-width:90%;z-index:9;text-align:center}
-.tabs{display:flex;gap:8px;margin:0 0 18px}
-.tabs button{flex:1;margin:0;padding:12px 4px;font-size:13px;white-space:nowrap;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.tabs{display:flex;gap:8px;margin:0 0 18px;overflow-x:auto}
+.tabs button{flex:1 0 auto;margin:0;padding:12px 12px;font-size:13px;white-space:nowrap;background:var(--card);color:var(--mut);border:1px solid var(--line)}
 .tabs button.on{background:var(--pri);color:var(--bg);border-color:var(--pri)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .chips button{width:auto;margin:0;padding:8px 14px;font-size:14px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
@@ -56,6 +56,18 @@ a{color:var(--pri)}
 .form label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .form input{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row2{display:flex;gap:10px}
+.calnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.calnav #calTitle{flex:1;text-align:center;font-weight:700;font-size:17px}
+.nav{width:44px;margin:0;padding:8px;font-size:22px;background:var(--pc);color:var(--pri)}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cgrid.wk{font-size:12px;color:var(--mut);margin-bottom:4px}
+.day{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;margin:0;background:none;color:var(--ink);border-radius:50%}
+.day svg{position:absolute;left:6%;top:6%;width:88%;height:88%}
+.day .n{position:relative;font-size:14px;font-weight:500}
+.day.today .n{color:var(--pri);font-weight:800}
+.day.sel{background:var(--pc)}
+.day .dot{position:absolute;left:50%;bottom:14%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#f59e0b}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:12px;margin-top:10px}
 .ic{width:46px;height:46px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font-size:22px;flex:none}
 .mut{color:var(--mut);font-size:14px}
 .times{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
@@ -76,7 +88,7 @@ button[hidden],.box[hidden]{display:none}
     <div><small>ACOMPANHANDO</small><div class="pn" id="pn"></div><div class="up" id="up"></div></div>
   </div>
   <div class="who" id="who">Carregando…</div>
-  <div class="tabs"><button id="tabMeds" class="on">💊 Remédios</button><button id="tabMeas">🩺 Aferições</button><button id="tabSet">⚙️ Configurações</button></div>
+  <div class="tabs"><button id="tabMeds" class="on">💊 Remédios</button><button id="tabMeas">🩺 Aferições</button><button id="tabCal">📅 Calendário</button><button id="tabSet">⚙️ Configurações</button></div>
   <div id="paneMeds">
   <div class="box" id="empty" hidden>Abra o link de convite que veio do app de remédios para acompanhar alguém.</div>
   <div class="card pend" id="pend" hidden></div>
@@ -85,8 +97,7 @@ button[hidden],.box[hidden]{display:none}
   <h2>Remédios</h2>
   <div class="mut" style="margin:-4px 0 10px">Toque em um horário para marcar como tomado.</div>
   <div id="meds"></div>
-  <h2>Histórico</h2>
-  <div class="card"><ul id="hist"></ul></div>
+  <ul id="hist" hidden></ul>
   </div>
   <div id="paneMeas" hidden>
     <div class="chips" id="mFilter">
@@ -107,6 +118,16 @@ button[hidden],.box[hidden]{display:none}
       <div class="mut" id="mMsg"></div>
     </div>
     <div id="mList"></div>
+  </div>
+  <div id="paneCal" hidden>
+    <div class="card" style="padding:12px">
+      <div class="calnav"><button class="nav" id="calPrev">‹</button><div id="calTitle"></div><button class="nav" id="calNext">›</button></div>
+      <div class="cgrid wk"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+      <div class="cgrid" id="calGrid"></div>
+      <div class="legend"><span style="color:#16a34a">● completo</span><span style="color:#dc2626">● incompleto</span><span style="color:var(--pri)">● hoje</span><span style="color:#f59e0b">● aferição</span></div>
+    </div>
+    <div class="card" id="calSum"></div>
+    <div class="card" id="calDay"></div>
   </div>
   <div id="paneSet" hidden>
     <h2 style="margin-top:0">Configurações de avisos</h2>
@@ -158,6 +179,7 @@ function draw(d) {
   if (d.ntfy) { $("topic").textContent = d.ntfy; $("ntfyBox").hidden = false; }
   $("btnTest").hidden = false;
   mData = d.measures || []; renderM();
+  calData = d; renderCal();
   const pname = d.patient || "Paciente";
   $("pn").textContent = pname;
   $("av").textContent = pname.trim().charAt(0).toUpperCase();
@@ -253,14 +275,16 @@ function renderM() {
   }).join("") || `<p class="mut">Nenhuma aferição registrada ainda.</p>`;
 }
 function tab(t) {
-  const names = { meds: "paneMeds", meas: "paneMeas", set: "paneSet" }, btns = { meds: "tabMeds", meas: "tabMeas", set: "tabSet" };
+  const names = { meds: "paneMeds", meas: "paneMeas", cal: "paneCal", set: "paneSet" }, btns = { meds: "tabMeds", meas: "tabMeas", cal: "tabCal", set: "tabSet" };
   for (const k in names) { $(names[k]).hidden = k !== t; $(btns[k]).classList.toggle("on", k === t); }
+  if (t === "cal") renderCal();
   try { localStorage.setItem("tab", t); } catch (e) {}
 }
 $("tabMeds").onclick = () => tab("meds");
 $("tabMeas").onclick = () => tab("meas");
+$("tabCal").onclick = () => tab("cal");
 $("tabSet").onclick = () => tab("set");
-{ const st = localStorage.getItem("tab"); tab(["meds", "meas", "set"].includes(st) ? st : "meds"); }
+{ const st = localStorage.getItem("tab"); tab(["meds", "meas", "cal", "set"].includes(st) ? st : "meds"); }
 function setType(k) {
   mType = k;
   document.querySelectorAll("#mType button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
@@ -291,6 +315,74 @@ $("mSave").onclick = async () => {
     load();
   } catch (e) { mm("Sem conexão."); }
 };
+// ---------- calendário (var: pode ser usado antes desta linha rodar) ----------
+var calData = null, calY = new Date().getFullYear(), calM = new Date().getMonth(), calSel = dayKey();
+function keyOf(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+function hm(ms) { const d = new Date(ms); return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+function dayItems(key) {
+  const d = calData; if (!d) return [];
+  const today = dayKey(), dow = new Date(key + "T12:00:00").getDay();
+  const on = (m) => m.enabled && (!m.days || m.days.includes(dow)) && (!m.end || key <= m.end);
+  const byTime = (a, b) => a.t.localeCompare(b.t);
+  if (key < today) { const h = (d.hist || []).find((x) => x.d === key); return h ? h.i.slice().sort(byTime) : []; }
+  const taken = new Set((d.takenDay === today ? d.taken || [] : []).map((t) => t.med + "|" + t.time));
+  const out = [];
+  (d.meds || []).filter(on).forEach((m) => (m.times || []).forEach((t) => {
+    let a = 0;
+    if (key === today && taken.has(m.name + "|" + t)) {
+      const ev = (d.events || []).find((e) => e.type === "taken" && e.med === m.name && e.time === t && keyOf(new Date(e.at)) === today);
+      a = ev ? ev.at : 1;
+    }
+    out.push({ n: m.name, dz: m.dose, t, a });
+  }));
+  return out.sort(byTime);
+}
+function renderCal() {
+  if (!calData) return;
+  const today = dayKey(), first = new Date(calY, calM, 1), n = new Date(calY, calM + 1, 0).getDate();
+  const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
+  $("calTitle").textContent = cap(first.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }));
+  const dots = new Set((calData.measures || []).map((m) => keyOf(new Date(m.at))));
+  let html = "", mDone = 0, mTotal = 0;
+  for (let i = 0; i < first.getDay(); i++) html += "<span></span>";
+  for (let day = 1; day <= n; day++) {
+    const key = calY + "-" + p2(calM + 1) + "-" + p2(day);
+    const items = key <= today ? dayItems(key) : [];
+    const done = items.filter((x) => x.a > 0).length, total = items.length;
+    if (key < today) { mDone += done; mTotal += total; }
+    let ring = "";
+    if (total > 0) {
+      const full = done >= total, col = full ? "#16a34a" : key === today ? "var(--pri)" : "#dc2626";
+      ring = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="3.5"/>` +
+        (done > 0 ? `<circle cx="20" cy="20" r="16" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${((full ? 1 : done / total) * 100.53).toFixed(2)} 100.53" transform="rotate(-90 20 20)"/>` : "") + `</svg>`;
+    }
+    html += `<button class="day${key === today ? " today" : ""}${key === calSel ? " sel" : ""}" data-day="${key}">${ring}<span class="n">${day}</span>${dots.has(key) ? `<i class="dot"></i>` : ""}</button>`;
+  }
+  $("calGrid").innerHTML = html;
+
+  let streak = 0; const s = new Date();
+  for (let i = 0; i < 120; i++) {
+    const it = dayItems(keyOf(s)); s.setDate(s.getDate() - 1);
+    if (!it.length) continue;
+    if (it.every((x) => x.a > 0)) streak++; else if (i > 0) break;
+  }
+  $("calSum").innerHTML = (mTotal ? `<b>Adesão do mês: ${Math.round(mDone * 100 / mTotal)}%</b> <span class="mut">(${mDone} de ${mTotal} doses)</span>` : `<span class="mut">Sem doses previstas neste mês até ontem.</span>`) +
+    (streak ? `<div style="margin-top:6px">🔥 <b>${streak}</b> ${streak === 1 ? "dia perfeito seguido" : "dias perfeitos seguidos"}</div>` : "");
+
+  const items = dayItems(calSel), nowHm = hm(Date.now());
+  const title = cap(new Date(calSel + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }));
+  let h = `<b>${esc(title)}</b><ul>` + (items.map((x) => {
+    const late = calSel < today || (calSel === today && x.t <= nowHm);
+    const st = x.a > 0 ? "✅ tomado" + (x.a > 1 ? " às " + hm(x.a) : "") : late ? `<span style="color:#dc2626">❌ não tomado</span>` : "⏳ previsto";
+    return `<li><b>${esc(x.t)}</b> · ${esc(x.n)} <span class="mut">${esc(x.dz)}</span><div class="mut">${st}</div></li>`;
+  }).join("") || `<li class="mut">Nenhuma dose neste dia.</li>`) + "</ul>";
+  const ms = (calData.measures || []).filter((m) => keyOf(new Date(m.at)) === calSel).sort((a, b) => a.at - b.at);
+  if (ms.length) h += `<b>Aferições</b><ul>` + ms.map((m) => { const t = MT[m.type] || { n: m.type, i: "" }; return `<li>${t.i} ${esc(t.n)}: <b>${esc(mVal(m))}</b> <span class="mut">às ${hm(m.at)}</span></li>`; }).join("") + "</ul>";
+  $("calDay").innerHTML = h;
+}
+$("calGrid").onclick = (e) => { const b = e.target.closest("button[data-day]"); if (b) { calSel = b.dataset.day; renderCal(); } };
+$("calPrev").onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); };
+$("calNext").onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); };
 $("btnPush").onclick = ativar;
 $("btnCopy").onclick = async () => {
   const t = $("topic").textContent;

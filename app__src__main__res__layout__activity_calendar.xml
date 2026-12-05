@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Calendário" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/tvWho" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingTop="2dp" android:paddingBottom="12dp" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/primary"/>
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+            app:strokeColor="@color/line" app:cardBackgroundColor="@color/white">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <Button android:id="@+id/btnPrev" style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="‹" android:textSize="26sp"/>
+                    <TextView android:id="@+id/tvMonth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:gravity="center" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/ink"/>
+                    <Button android:id="@+id/btnNext" style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textSize="26sp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="D" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Q" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Q" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textSize="12sp" android:textColor="@color/muted"/>
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textSize="12sp" android:textColor="@color/muted"/>
+                </LinearLayout>
+                <com.hilario.remedios.MonthView android:id="@+id/month" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:gravity="center" android:orientation="horizontal">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:text="● completo" android:textSize="12sp" android:textColor="#16A34A"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:text="● incompleto" android:textSize="12sp" android:textColor="#DC2626"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:text="● hoje" android:textSize="12sp" android:textColor="#0F766E"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="● aferição" android:textSize="12sp" android:textColor="#F59E0B"/>
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+            app:strokeColor="@color/line" app:cardBackgroundColor="@color/white">
+            <TextView android:id="@+id/tvSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:padding="16dp" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        </com.google.android.material.card.MaterialCardView>
+        <TextView android:id="@+id/tvDayTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingBottom="8dp" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <LinearLayout android:id="@+id/dayBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+    </LinearLayout>
+</ScrollView>

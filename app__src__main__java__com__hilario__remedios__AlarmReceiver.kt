@@ -42,7 +42,10 @@ class AlarmReceiver : BroadcastReceiver() {
                 NotificationManagerCompat.from(c).cancel(intent.getIntExtra("nid", nid))
                 Scheduler.set(c, medId, Scheduler.SNOOZE_INDEX, time, System.currentTimeMillis() + 10 * 60_000)
             }
-            Scheduler.ACTION_ALARM -> fire(c, medId, index, time, nid)
+            Scheduler.ACTION_ALARM -> {
+                try { DayHistory.finalize(c) } catch (_: Exception) {}
+                fire(c, medId, index, time, nid)
+            }
             Scheduler.ACTION_POLL -> poll(c)
         }
     }

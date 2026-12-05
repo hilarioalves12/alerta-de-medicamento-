@@ -65,10 +65,10 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         empty = findViewById(R.id.empty); cardWarn = findViewById(R.id.cardWarn); tvWarn = findViewById(R.id.tvWarn)
         findViewById<View>(R.id.fabAdd).setOnClickListener { startActivity(Intent(this, EditActivity::class.java)) }
-        findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        findViewById<View>(R.id.btnHistory).setOnClickListener { startActivity(Intent(this, CalendarActivity::class.java)) }
         findViewById<View>(R.id.btnMeasures).setOnClickListener { startActivity(Intent(this, MeasuresActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
-        tvPatient.setOnClickListener { profileMenu() }
+        findViewById<View>(R.id.cardProfile).setOnClickListener { profileMenu() }
         findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
         cardWarn.setOnClickListener { fixPermission() }
         tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         archiveEnded()
+        val app = applicationContext
+        Thread { DayHistory.finalize(app) }.start()
         render(); updateWarn()
         handler.post(ticker)
     }
@@ -96,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         val curId = Profiles.currentId(this)
         val pname = Profiles.name(this, curId)
         tvPatient.text = pname
+        findViewById<TextView>(R.id.tvAvatar).text = pname.trim().take(1).uppercase()
         val all = Store.load(this).filter { it.profileId == curId }
         val meds = all.filter { !it.archived }
         val arch = all.filter { it.archived }

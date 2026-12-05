@@ -27,6 +27,7 @@
         <activity android:name=".EditActivity" android:exported="false"/>
         <activity android:name=".HistoryActivity" android:exported="false"/>
         <activity android:name=".MeasuresActivity" android:exported="false"/>
+        <activity android:name=".CalendarActivity" android:exported="false"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

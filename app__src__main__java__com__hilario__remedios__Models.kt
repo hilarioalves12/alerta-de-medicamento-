@@ -136,6 +136,7 @@ object Profiles {
         Store.save(c, Store.load(c).filter { it.profileId != id })
         DoseLog.removeProfile(c, id)
         Measures.removeProfile(c, id)
+        DayHistory.removeProfile(c, id)
         if (prefs(c).getLong("current", -1L) == id) setCurrent(c, ps.first().id)
     }
 
@@ -176,7 +177,7 @@ object DoseLog {
         if ("${m.id}|$time" in todayKeys(c)) return false
         val l = load(c)
         l.add(Dose(m.id, m.name, m.doseShort(), time, System.currentTimeMillis(), m.profileId))
-        save(c, l.takeLast(500))
+        save(c, l.takeLast(3000))
         return true
     }
 

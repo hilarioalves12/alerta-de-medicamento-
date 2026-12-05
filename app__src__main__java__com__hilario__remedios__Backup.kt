@@ -20,6 +20,7 @@ object Backup {
             .put("meds", JSONArray(r(c).getString("meds", "[]") ?: "[]"))
             .put("log", JSONArray(r(c).getString("log", "[]") ?: "[]"))
             .put("measures", JSONArray(r(c).getString("measures", "[]") ?: "[]"))
+            .put("days", JSONObject(r(c).getString("days", "{}") ?: "{}"))
             .put("sync", JSONObject().put("url", Sync.baseUrl(c)).put("codes", codes))
             .toString(2)
     }
@@ -64,6 +65,7 @@ object Backup {
         e.putString("meds", o.getJSONArray("meds").toString())
         e.putString("log", (o.optJSONArray("log") ?: JSONArray()).toString())
         e.putString("measures", (o.optJSONArray("measures") ?: JSONArray()).toString())
+        e.putString("days", (o.optJSONObject("days") ?: JSONObject()).toString())
         if (o.has("profiles")) {
             e.putString("profiles", o.getJSONArray("profiles").toString())
             e.putLong("current", o.optLong("current", -1L))
