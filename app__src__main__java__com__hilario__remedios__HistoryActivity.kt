@@ -15,6 +15,7 @@ class HistoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_history)
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<TextView>(R.id.tvWho).text = "👤  " + Profiles.name(this, Profiles.currentId(this))
         val box = findViewById<LinearLayout>(R.id.box)
         val cur = Profiles.currentId(this)
         val items = DoseLog.load(this).filter { it.profileId == cur }.sortedByDescending { it.at }

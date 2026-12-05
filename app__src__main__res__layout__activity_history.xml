@@ -4,8 +4,10 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
         <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingBottom="8dp"
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="Histórico" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/tvWho" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingTop="2dp" android:paddingBottom="8dp" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/primary"/>
         <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:padding="40dp" android:visibility="gone" android:textSize="16sp" android:textColor="@color/muted"
             android:text="Nenhuma dose registrada ainda.\nQuando você marcar um remédio como tomado, ele aparece aqui."/>
