@@ -62,9 +62,15 @@
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                     android:layout_marginStart="6dp" android:text="🩺  Aferições"/>
             </LinearLayout>
-            <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp"
-                android:text="👥  Convidar alguém para acompanhar"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnInvite" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginEnd="6dp" android:text="👥  Convidar"/>
+                <Button android:id="@+id/btnSettings" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="6dp" android:text="⚙️  Configurações"/>
+            </LinearLayout>
             <LinearLayout android:id="@+id/groups" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
             <TextView android:id="@+id/tvAll" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:padding="14dp" android:visibility="gone" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/muted"/>
@@ -77,9 +83,6 @@
                 android:padding="14dp" android:visibility="gone" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/muted"/>
             <LinearLayout android:id="@+id/listArchived" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:visibility="gone"/>
-            <TextView android:id="@+id/tvBackup" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="12dp" android:gravity="center" android:padding="14dp" android:textSize="14sp"
-                android:textColor="@color/muted" android:text="💾  Backup: exportar / importar"/>
         </LinearLayout>
     </ScrollView>
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton android:id="@+id/fabAdd"

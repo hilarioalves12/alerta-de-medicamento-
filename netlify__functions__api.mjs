@@ -85,6 +85,12 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    if (path === "clear") {
+      if (!r || !body.secret || r.secret !== body.secret) return json({ error: "forbidden" }, 403);
+      await store.delete(key);
+      return json({ ok: true });
+    }
+
     if (path === "ack") {
       if (!r || !body.secret || r.secret !== body.secret) return json({ error: "forbidden" }, 403);
       const items = Array.isArray(body.items) ? body.items : [];

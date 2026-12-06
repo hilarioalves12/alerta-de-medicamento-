@@ -137,7 +137,15 @@ button[hidden],.box[hidden]{display:none}
     <div class="card" id="calDay"></div>
   </div>
   <div id="paneSet" hidden>
-    <h2 style="margin-top:0">Configurações de avisos</h2>
+    <h2 style="margin-top:0">Relatório</h2>
+    <div class="card">
+      <div class="mut" style="margin-bottom:10px">PDF com os remédios, as doses tomadas e não tomadas dia a dia e as aferições, para levar ao médico.</div>
+      <select id="pdfDays" style="width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:10px">
+        <option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option>
+      </select>
+      <button id="btnPdf">📄 Exportar PDF</button>
+    </div>
+    <h2>Avisos</h2>
   <h2>Avisos no iPhone (recomendado)</h2>
   <div class="card" id="ntfyBox" hidden>
     <ol>
@@ -406,6 +414,91 @@ function renderCal() {
 $("calGrid").onclick = (e) => { const b = e.target.closest("button[data-day]"); if (b) { calSel = b.dataset.day; renderCal(); } };
 $("calPrev").onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); };
 $("calNext").onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); };
+// ---------- relatório em PDF (gerador mínimo, sem bibliotecas) ----------
+function makePdf(lines) {
+  const W = 595, H = 842, M = 40;
+  const clean = (t) => String(t).replace(/[^\x20-\x7e\xa0-\xff]/g, "").replace(/[\\()]/g, (c) => "\\" + c);
+  const pages = []; let cur = [], y = M;
+  lines.forEach((l) => {
+    y += l.g || 0;
+    const cw = l.s * (l.b ? 0.56 : 0.5), lh = l.s * 1.45, maxC = Math.floor((W - 2 * M - (l.i || 0)) / cw);
+    let rest = l.t;
+    while (rest.length) {
+      let n = rest.length;
+      if (n > maxC) { n = rest.lastIndexOf(" ", maxC); if (n < 1) n = maxC; }
+      if (y + lh > H - M) { pages.push(cur); cur = []; y = M; }
+      y += lh;
+      cur.push({ x: M + (l.i || 0), y: H - (y - l.s * 0.3), s: l.s, b: l.b, r: l.r, t: rest.slice(0, n) });
+      rest = rest.slice(n).replace(/^\s+/, "");
+    }
+  });
+  pages.push(cur);
+  const objs = [], add = (o) => objs.push(o);
+  add("<< /Type /Catalog /Pages 2 0 R >>"); add("");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const kids = [];
+  pages.forEach((pg) => {
+    const content = pg.map((o) => `BT /F${o.b ? 2 : 1} ${o.s} Tf ${o.r ? "0.86 0.15 0.15" : "0 0 0"} rg ${o.x.toFixed(1)} ${o.y.toFixed(1)} Td (${clean(o.t)}) Tj ET`).join("\n");
+    add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length} 0 R >>`);
+    kids.push(objs.length + " 0 R");
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const off = [];
+  objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("") +
+    `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Uint8Array.from(out, (c) => c.charCodeAt(0) & 255);
+}
+function buildReport(days) {
+  const d = calData, now = new Date(), today = dayKey(), L = [];
+  const dowN = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], fd = (x) => p2(x.getDate()) + "/" + p2(x.getMonth() + 1) + "/" + x.getFullYear();
+  let done = 0, total = 0, full = 0, withD = 0;
+  const dl = [], nowHm = hm(now.getTime());
+  for (let i = 0; i < days; i++) {
+    const t = new Date(now); t.setDate(now.getDate() - i);
+    const key = keyOf(t), items = dayItems(key);
+    if (!items.length) continue;
+    const ok = items.filter((x) => x.a > 0).length, past = key < today;
+    if (past) { done += ok; total += items.length; withD++; if (ok === items.length) full++; }
+    dl.push({ t: `${fd(t)} (${dowN[t.getDay()]})  -  ${ok} de ${items.length} doses`, s: 11, b: 1, r: past && ok < items.length, g: 8 });
+    items.forEach((x) => {
+      const up = key === today && x.t > nowHm;
+      dl.push({ t: `${x.t}   ${x.n} ${x.dz}  -  ${x.a > 0 ? "tomado" + (x.a > 1 ? " às " + hm(x.a) : "") : up ? "previsto" : "NÃO TOMADO"}`, s: 10, i: 14, r: x.a === 0 && !up });
+    });
+  }
+  L.push({ t: "Relatório de medicamentos", s: 20, b: 1 });
+  L.push({ t: "Paciente: " + (d.patient || "Paciente"), s: 13, b: 1, g: 4 });
+  L.push({ t: `Período: últimos ${days} dias  ·  gerado em ${fd(now)} ${hm(now.getTime())}`, s: 10 });
+  L.push({ t: "Resumo", s: 14, b: 1, g: 14 });
+  L.push({ t: total ? `Adesão: ${Math.round(done * 100 / total)}% (${done} de ${total} doses tomadas)  ·  Dias completos: ${full} de ${withD}` : "Sem doses previstas no período.", s: 11 });
+  L.push({ t: "Remédios cadastrados", s: 14, b: 1, g: 14 });
+  if (!(d.meds || []).length) L.push({ t: "Nenhum remédio cadastrado.", s: 10 });
+  (d.meds || []).forEach((m) => L.push({ t: `- ${m.name} ${m.dose} (${m.liquid ? "líquido" : "cápsula"})  |  horários: ${(m.times || []).slice().sort().join(", ")}  |  ${sched(m)}${m.enabled ? "" : "  (pausado)"}`.replace(/&[a-z#0-9]+;/g, ""), s: 10, i: 8 }));
+  L.push({ t: "Dia a dia", s: 14, b: 1, g: 14 });
+  if (!dl.length) L.push({ t: "Nenhuma dose no período.", s: 10 });
+  dl.forEach((x) => L.push(x));
+  const since = Date.now() - days * 86400000, ms = (d.measures || []).filter((m) => m.at >= since).sort((a, b) => b.at - a.at);
+  L.push({ t: "Aferições", s: 14, b: 1, g: 14 });
+  if (!ms.length) L.push({ t: "Nenhuma aferição no período.", s: 10 });
+  ms.forEach((m) => { const t = new Date(m.at); L.push({ t: `${fd(t)} ${hm(m.at)}   ${(MT[m.type] || { n: m.type }).n}: ${mVal(m)}`, s: 10, i: 8 }); });
+  return L;
+}
+async function exportPdf() {
+  if (!calData) return msg("Aguarde os dados carregarem.");
+  const bytes = makePdf(buildReport(+$("pdfDays").value)), name = "relatorio-remedios-" + dayKey() + ".pdf";
+  try {
+    const file = new File([bytes], name, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Relatório de medicamentos" }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  msg("PDF gerado.");
+}
+$("btnPdf").onclick = exportPdf;
 $("btnPush").onclick = ativar;
 $("btnCopy").onclick = async () => {
   const t = $("topic").textContent;

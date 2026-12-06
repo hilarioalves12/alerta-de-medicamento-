@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_back" android:contentDescription="Voltar"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingBottom="12dp"
+            android:text="Configurações" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+            app:strokeColor="@color/line" app:cardBackgroundColor="@color/white">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Backup" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/ink"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="10dp"
+                    android:text="Guarda remédios, histórico, aferições, perfis e links de convite em um arquivo." android:textSize="13sp" android:textColor="@color/muted"/>
+                <Button android:id="@+id/btnExport" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="💾  Exportar backup"/>
+                <Button android:id="@+id/btnImport" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="📥  Importar backup"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+            app:strokeColor="@color/line" app:cardBackgroundColor="@color/white">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Relatório em PDF" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/ink"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="10dp"
+                    android:text="Remédios, doses tomadas e não tomadas dia a dia e aferições do perfil ativo, para levar ao médico." android:textSize="13sp" android:textColor="@color/muted"/>
+                <Button android:id="@+id/btnPdf" style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="📄  Exportar PDF"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp" app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+            app:strokeColor="@color/danger" app:cardBackgroundColor="@color/white">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Zona de perigo" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/danger"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="10dp"
+                    android:text="Apaga tudo no app e no site. Não pode ser desfeito." android:textSize="13sp" android:textColor="@color/muted"/>
+                <Button android:id="@+id/btnClear" style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="🗑  Limpar todos os dados"
+                    android:textColor="@color/danger" app:strokeColor="@color/danger"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</ScrollView>

@@ -44,12 +44,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvWarn: TextView
     private var archivedOpen = false
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateWarn() }
-    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) doExport(uri)
-    }
-    private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) doImport(uri)
-    }
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -75,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnMeasures).setOnClickListener { startActivity(Intent(this, MeasuresActivity::class.java)) }
         findViewById<View>(R.id.btnInvite).setOnClickListener { invite() }
         findViewById<View>(R.id.cardProfile).setOnClickListener { profileMenu() }
-        findViewById<View>(R.id.tvBackup).setOnClickListener { backupMenu() }
+        findViewById<View>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         cardWarn.setOnClickListener { fixPermission() }
         tvArchived.setOnClickListener { archivedOpen = !archivedOpen; render() }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -306,44 +300,6 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent.createChooser(send, "Convidar alguém"))
                 }
             }.setNegativeButton("Cancelar", null).show()
-    }
-
-    private fun backupMenu() {
-        MaterialAlertDialogBuilder(this).setTitle("Backup")
-            .setItems(arrayOf("💾  Exportar backup", "📥  Importar backup")) { _, which ->
-                if (which == 0) {
-                    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                    exportLauncher.launch("remedios-backup-$day.json")
-                } else {
-                    MaterialAlertDialogBuilder(this).setTitle("Importar backup?")
-                        .setMessage("Isso substitui os remédios e o histórico atuais pelos do arquivo.")
-                        .setPositiveButton("Escolher arquivo") { _, _ -> importLauncher.launch(arrayOf("*/*")) }
-                        .setNegativeButton("Cancelar", null).show()
-                }
-            }.setNegativeButton("Cancelar", null).show()
-    }
-
-    private fun doExport(uri: android.net.Uri) {
-        try {
-            contentResolver.openOutputStream(uri)?.use { it.write(Backup.export(this).toByteArray()) }
-            Toast.makeText(this, "Backup salvo ✓", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Não foi possível salvar o backup", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun doImport(uri: android.net.Uri) {
-        val text = try {
-            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        } catch (e: Exception) { null }
-        if (text != null && Backup.import(this, text)) {
-            Scheduler.rescheduleAll(this)
-            Sync.pushState(this)
-            render()
-            Toast.makeText(this, "Backup restaurado ✓", Toast.LENGTH_LONG).show()
-        } else {
-            Toast.makeText(this, "Arquivo de backup inválido", Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun nameDialog(title: String, initial: String, onOk: (String) -> Unit) {

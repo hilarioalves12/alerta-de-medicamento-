@@ -185,6 +185,11 @@ object Sync {
     }
 
     // chamar fora da thread principal
+    // apaga a sala de cada perfil no servidor (melhor esforço)
+    fun clearRemote(c: Context) {
+        for (pr in Profiles.all(c)) post(c, "/api/clear", JSONObject().put("code", code(c, pr.id)).put("secret", secret(c, pr.id)))
+    }
+
     fun event(c: Context, type: String, m: Med, time: String) {
         post(c, "/api/event", JSONObject()
             .put("code", code(c, m.profileId)).put("secret", secret(c, m.profileId))
